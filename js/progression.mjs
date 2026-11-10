@@ -104,10 +104,11 @@ export function stagePartsReady(car) {
 
 // ---------- fleet upgrades ----------
 export const UPGRADES = Object.freeze({
-  ads: Object.freeze({ n: 'Billboards', d: '+10% trip pay each level', base: 600, m: 1.75, max: 20 }),
-  load: Object.freeze({ n: 'Faster pickup', d: 'Less wait at stops', base: 400, m: 1.9, max: 10 }),
-  scav: Object.freeze({ n: 'Quest board ads', d: 'Better sidequest parts', base: 500, m: 2.0, max: 10 }),
-  hire: Object.freeze({ n: 'Better job ads', d: 'Better applicants', base: 450, m: 2.1, max: 8 }),
+  // 0.8.0 front-loaded: first levels are cheap (a steady early cadence), late levels cost about what they did.
+  ads: Object.freeze({ n: 'Billboards', d: '+10% trip pay each level. Your face, on the 190, squinting.', base: 250, m: 1.9, max: 20 }),
+  load: Object.freeze({ n: 'Faster pickup', d: '−12% restaurant wait each level. Drivers learn which door the bags come out of.', base: 150, m: 2.1, max: 10 }),
+  scav: Object.freeze({ n: 'Quest board ads', d: 'Better sidequest part levels.', base: 200, m: 2.2, max: 10 }),
+  hire: Object.freeze({ n: 'Better job ads', d: 'Better applicants (safer, smaller cut).', base: 200, m: 2.35, max: 8 }),
   mgr: Object.freeze({ n: 'Dispatcher', d: 'Auto-handles small disputes', base: 8000, m: 5, max: 3 }),
 });
 export function upgradeCost(key, level) {
@@ -132,7 +133,9 @@ export function estCarNetPerMin(m, stage = 0, ads = 0, cut = EST_DRIVER_CUT) {
 /** Car resale/asset value (used by stats total_wealth and Sell). */
 export function carAssetValue(car) {
   if (!car) return 0;
-  const base = MODELS[car.m]?.[1] || 0;
+  // 0.8.0: merged/gifted cars are capped at what was actually paid (car.basis), so merge→sell can't print money.
+  const list = MODELS[car.m]?.[1] || 0;
+  const base = Number.isFinite(car.basis) && car.basis >= 0 ? Math.min(list, car.basis) : list;
   if (car.status === 'totaled') return Math.floor(base * 0.12);
   const stageBonus = 1 + 0.35 * ((car.stage) | 0);
   const wear = Math.max(0, Math.min(1, car.wear || 0));

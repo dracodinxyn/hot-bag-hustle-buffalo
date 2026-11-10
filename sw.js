@@ -56,6 +56,8 @@ const F = [
   './js/collisions.mjs',
   './js/map-frame.mjs',
   './js/map-load.mjs',
+  './js/flow.mjs',
+  './js/phone.mjs',
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(

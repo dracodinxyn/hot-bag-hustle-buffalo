@@ -4,17 +4,25 @@ import { BUILD_LABEL } from './version.mjs';
 export const PATCH_NOTES = Object.freeze({
   current: Object.freeze({
     label: BUILD_LABEL,
-    title: 'The “Nobody Phases Through Anybody” Update',
+    title: 'The “Mom Bought You A Car” Update',
     items: Object.freeze([
+      '🚙 Fast start: new players begin with Mom’s old Hatchback (smells like pierogi) and one tap hires a driver who is actually on shift. The first few orders are short hops, and Mom’s energy drink runs driving ×5 for your first 5 minutes. First bag lands in seconds, not minutes.',
+      '📱 The Boss Phone: Mom, Deb from dispatch, Sal and Nonna text you what to do next, one button each. It only buzzes for urgent stuff (impounds, rush-hour bonuses, finished sidequests, a full stash, mergeable cars). Skip anything. Escape closes it.',
+      '🔀 Car merging: two identical cars (same model + stage) → Sal welds them into the next model with a merge ★ (+25% trip pay per star). Tap one car then its twin, or drag one onto the other, in the new Merge yard. Frees a parking spot; refill it with a cheap car.',
+      '👉 NEXT bar + quick buttons: the bar up top always says the next move and does it when tapped. Up to three one-tap buttons above the menu: hire, merge, buy, upgrade, stage-up.',
+      '⬆️ Clearer upgrades: each one says what it does now and next, and roughly how fast it pays for itself. First levels are much cheaper so there’s always something to buy early.',
+      '🧩 “Merge all matching parts” in one tap. Sidequests now live inside Parts, and alerts live in the phone, so the menu went from 8 tabs to 6.',
+    ]),
+  }),
+  history: Object.freeze([
+    Object.freeze({ title: 'The “Nobody Phases Through Anybody” Update', items: [
       '🚧 Traffic fix (the big one): cars no longer drive through each other. Intersections are claimed one movement at a time, so no more six-car sandwiches in Niagara Square. Two cars can never share the same spot, anywhere, ever. Physics has been notified.',
       '🟥 Don’t-block-the-box: cars wait at the line until there’s room on the other side, so queues stop backing up through intersections and the gridlock is gone. Side streets yield to bigger roads and actually stop at stop signs (Buffalo-style: mostly).',
       '🧯 Nobody is stuck forever: a car that truly can’t move fades out politely instead of sitting there until the heat death of the universe. New cars only appear in empty road, never on top of somebody, and never pop into view.',
       '🌆 Realistic traffic: lighter most of the day, a bit thicker on the main roads at rush hour, nothing on Bills game days. It flows. Queues at lights clear on green, like they’re supposed to.',
       '🎯 Smooth driving: no more teleporting, jittery headings or lane snapping. Cars ease through turns, cars on the I-190 fly over the streets below instead of colliding with them, and zooming out fades the side-street cars away instead of blinking them out.',
       '🛠️ Fixes: about 11,000 doubled-up road pieces in the map no longer get two cars in the same lane; the two sides of a divided road stop clipping each other; your fleet cars are a bit smaller so they fit their lane, and traffic now sees their actual size and drives around them. Pay and trip times are unchanged.',
-    ]),
-  }),
-  history: Object.freeze([
+    ] }),
     Object.freeze({ title: 'The “Lanes Are Real Now” Update', items: [
       '🛣️ Roads are drawn from real OpenStreetMap lane data: one-lane side streets, four-lane arterials, and the I-190, Kensington (33) and Scajaquada (198) in proper expressway concrete with route shields. Bridges sit on top. Missing tags are guessed from the road type, the Buffalo way.',
       '🎨 Lane paint: double yellow down the middle of two-way roads, dashed white between lanes going the same way, solid edge lines on highways, and arrows on one-ways so nobody can say they didn’t know (they will still say it).',

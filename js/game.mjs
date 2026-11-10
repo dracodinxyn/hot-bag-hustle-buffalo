@@ -43,6 +43,8 @@ import { ensurePass, trackPass, addPassXp, claimTask, checkIn, claimTier, claimB
 import { recordIncome, currentRatePerMin, liveRatePerMin, leaderboardStats, computeStats } from './stats.mjs';
 import { play as sfx, playTones, ensureAudio, toggleMute, isMuted } from './sfx.mjs';
 import { renderPassHtml, renderStatsHtml, renderEventTicker, nextGoalLine, renderTokenShopHtml } from './hustle-ui.mjs';
+import { applyStarterKit, isFreshSave, grantRookieTurbo, isRookieTrip, nearbyDropNode, mergeCars, mergePairs, readyMergePairs, canMergeCars, carMergeable, mergeKey, mergeFee, mergePreview, mergeStarsOf, autoMergeParts, partPairsCount, upgradeInfo, bestUpgrade, pickHire, onShift, quickActions, carsWithoutDriver, benchedDrivers } from './flow.mjs';
+import { ensurePhone, enqueue as phoneEnqueue, current as phoneCurrent, dismiss as phoneDismiss, markRead as phoneMarkRead, syncTutorial, tutorialStep, skipTutorial as phoneSkipTutorial, shouldAutoOpen, noteAutoOpen, badgeCount, PRIO, CONTACTS, AUTO_HIDE_MS } from './phone.mjs';
 
 const $ = (id) => document.getElementById(id);
 const PT = { eng: ['⚙️', 'Engine', 'Speed'], tir: ['🛞', 'Tires & Brakes', 'Safety'], bod: ['🛡️', 'Body', 'Reliability'], seat: ['💺', 'Seats', 'Earnings'] };
@@ -57,7 +59,7 @@ function gameNow() { if(Number.isFinite(worldAt))return worldAt;const n=Date.now
 let MAP, ADJ, EDGE_GRID, POI_GRID, FOOD_POIS, S;
 let cam = { x: 0, y: 0, z: 0.45 };
 let VW = 0, VH = 0, DPR = 1;
-let tab = 'parts', running = false, last = 0, floats = [];
+let tab = 'fleet', running = false, last = 0, floats = [];
 let AMB = createAmbient(); // R7 viewport-scoped moving traffic cars
 let SIGNALS = null, ROAD_DECOR = null;
 let gpsExpanded = false, followId = null;
@@ -114,7 +116,7 @@ function driverStatus(d) {
 }
 
 function drv(id) { return S.drivers.find((d) => d.id === id); }
-function carLabel(c) { return (MODELS[c.m]?.[0] || 'Car') + ' · ' + noveltyTag(c.id); }
+function carLabel(c) { return (MODELS[c.m]?.[0] || 'Car') + (c.ms > 0 ? ' ' + '★'.repeat(Math.min(7, c.ms)) : '') + ' · ' + noveltyTag(c.id); }
 function upCost(k) { return upgradeCost(k, S.up[k] || 0); }
 function carCost(i) { return carCostFor(S, i); }
 function maxed(c) { return PTK.every((k) => (c.p[k] || 0) >= PMAX); }
@@ -271,7 +273,9 @@ function plan(c) {
   } else {
     if (!food) { c.st = 'idle'; return; }
     c.pickNode = foodNode(food); // R7 perf: memoized (was a 63k-node scan per trip)
-    c.dropNode = randomDropNode(food.x, food.y);
+    // 0.8.0 fast start: the first few bags are short hops next to the restaurant.
+    const rookie = isRookieTrip(S) ? nearbyDropNode(MAP, ADJ, c.pickNode) : null;
+    c.dropNode = rookie ?? randomDropNode(food.x, food.y);
   }
   c.st = 'toPick'; c.carry = false; c.tripKm = 0;
   c.trip={id:'rt'+(++S.runtime.seq)+'-'+c.id,driverId:c.drv,customerId:customer.id,kind:c.stage>=1?'passenger':'food',startedAt:gameNow(),phase:'toPick',settled:false,distanceM:0,expectedAt:gameNow()+30*60000};
@@ -486,11 +490,13 @@ function applyPoliceOutcome(c, d, outcome, alley) {
     S.cash = Math.max(0, S.cash - IMPOUND_FEE);
     addLog(`🚓 ${carLabel(c)} impounded. Pay tow to recover.`);
     toast(`🚓 ${carLabel(c)} was impounded.`);
+    phoneMsg('impound-' + c.id, 'tony', `Got your ${MODELS[c.m][0]} at the yard. ${fmt(IMPOUND_FEE)} tow plus $50 a day after the first. Cash only. The raccoon is emotional support.`, PRIO.critical, { kind: 'recover', arg: c.id, label: `💵 Get it back · ${fmt(IMPOUND_FEE)}` }, { cooldownMs: 60e3 });
   } else if (outcome === 'totaled' || fx.removeCar) {
     addComplaint(S,c,gameNow(),'reckless');c.trip=null;c.carry=false;
     c.status = 'totaled'; c.disabled = true; c.drv = null; c.st = 'idle'; c.wp = [];
     addLog(`💥 ${carLabel(c)} totaled.`);
     toast(`💥 ${carLabel(c)} was totaled. Salvage it in Fleet.`);
+    phoneMsg('totaled-' + c.id, 'sal', `Kid. Your ${MODELS[c.m][0]} is now modern art. I can give you scrap money for it.`, PRIO.urgent, { kind: 'tab', arg: 'fleet', label: '🔧 Salvage it' }, { cooldownMs: 60e3 });
   } else if (outcome === 'escape') {
     toast(`💨 ${d.name} got away from a stop.`);
     addLog(`💨 ${d.name} fled a stop`);
@@ -519,6 +525,8 @@ function updateQuests(now) {
     if (!q || q.status === 'claimed' || q.status === 'failed' || q.status === 'abandoned') continue;
     const r = tickWallclockQuest(S.quests, { questId: qid, now });
     S.quests = r.state;
+    const qq = S.quests.quests[qid];
+    if (qq?.status === 'completed' && running) phoneMsg('quest-' + qid, 'nonna', `Your “${qq.meta?.title || 'sidequest'}” crew is back with a level ${qq.rewardPart.t + 1} ${PT[qq.rewardPart.k][1]}. Come get it before your cousin sells it on Marketplace.`, PRIO.urgent, { kind: 'claim', arg: qid, label: '🧩 Collect part' }, { cooldownMs: 864e5 });
   }
   for (const c of S.cars) {
     if (c.st === 'quest' && !carOnSidequest(S.quests, c.id) && !driverOnSidequest(S.quests, c.drv)) {
@@ -625,7 +633,8 @@ function hud() {
   if ($('ptitle')) $('ptitle').textContent = playerTitle(S);
   if ($('eventTicker')) { const html = renderEventTicker(S, gameNow()); if ($('eventTicker')._h !== html) { $('eventTicker').innerHTML = html; $('eventTicker')._h = html; } }
   if ($('passMini')) { const ps = passSummary(S, gameNow()); $('passMini').style.setProperty('--p', Math.round(100 * ps.into / ps.need) + '%'); $('passMiniTxt').textContent = `🥯 T${ps.tier}${ps.claimable.length ? ' · ' + ps.claimable.length + ' to claim' : ''}`; }
-  if ($('nextGoal')) $('nextGoal').textContent = nextGoalLine(S);
+  if ($('nextGoal')) { const o = nextObjective(); if ($('nextGoal').textContent !== o.text) $('nextGoal').textContent = o.text; $('nextGoal').classList.toggle('tut', !!o.tut); }
+  renderQuickBar();
   if ($('tokenAmt')) $('tokenAmt').textContent = (S.tokens?.balance || 0).toLocaleString('en-US');
   if ($('muteBtn')) { const m = isMuted(S); $('muteBtn').textContent = m ? '🔇' : '🔊'; $('muteBtn').setAttribute('aria-pressed', String(m)); $('muteBtn').setAttribute('aria-label', m ? 'Sound off — tap to unmute' : 'Sound on — tap to mute'); }
   $('stars').textContent = '★'.repeat(Math.round(S.rating)) + '☆'.repeat(5 - Math.round(S.rating));
@@ -657,16 +666,16 @@ function renderDriverStrip() {
 function refreshNav() {
   const nd = S.disputes.length;
   const nq = Object.values(S.quests.quests || {}).filter((q) => q.status === 'completed').length;
+  // 0.8.0: 8 tabs → 6. Sidequests live inside Parts; alerts/call-ins live in the 📱 phone.
+  const navTab = tab === 'quests' ? 'parts' : tab;
   $('nav').innerHTML = [
-    ['parts', '🧩', 'Parts', S.inv.filter(Boolean).length],
+    ['fleet', '🚗', 'Garage', readyMergePairs(S).length ? '🔀' : 0],
     ['drivers', '🧑', 'Drivers', S.cars.some((c) => c.status === 'ok' && !c.drv) ? '!' : 0],
-    ['fleet', '🚗', 'Fleet', 0],
-    ['shop', '🔧', 'Shop', 0],
-    ['quests', '📦', 'Quests', nq || 0],
+    ['parts', '🧩', 'Parts', (partPairsCount(S) ? '🔀' : 0) || nq || 0],
+    ['shop', '🔧', 'Sal’s', 0],
     ['pass', '🥯', 'Pass', passBadge()],
-    ['disputes', '🔔', 'Alerts', nd + unreadReportCount(S)],
     ['goal', '📊', 'Stats', 0],
-  ].map(([t, ic, n, b]) => `<button data-t="${t}" class="${tab === t ? 'on' : ''}"><b>${ic}</b>${n}${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('');
+  ].map(([t, ic, n, b]) => `<button data-t="${t}" class="${navTab === t ? 'on' : ''}"><b>${ic}</b>${n}${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('');
 }
 
 function passBadge() {
@@ -712,10 +721,11 @@ function partActionsHtml() {
 function renderSheet() {
   if (selectedPart && !selectionCurrent(S, selectedPart)) selectedPart = null;
   const b = $('sbody');
-  const T = { tokens: '🔥 Hot Token shop', parts: '🧩 Parts bin', drivers: '🧑 Drivers', fleet: '🚗 Fleet & lot', shop: '🔧 Sal’s mechanic shop', quests: '📦 Sidequests', pass: '🥯 Bagel Pass', disputes: '🔔 Alerts', goal: '📊 Stats & goals' };
+  const T = { tokens: '🔥 Hot Token shop', parts: '🧩 Parts & sidequests', drivers: '🧑 Drivers', fleet: '🚗 Garage · merge · upgrade', shop: '🔧 Sal’s mechanic shop', quests: '📦 Sidequests', pass: '🥯 Bagel Pass', disputes: '🔔 Alerts', goal: '📊 Stats & goals' };
   $('stitle').textContent = T[tab] || '';
   if (tab === 'parts') {
-    b.innerHTML = `<div id="pgrid">${S.inv.map((p, i) => p
+    const pp = partPairsCount(S);
+    b.innerHTML = `<div class="row" style="margin:0 0 8px"><button class="btn g" data-act="automerge" ${pp ? '' : 'disabled'}>🔀 Merge all matching parts${pp ? ` (${pp})` : ''}</button>${crateQuickHtml()}</div><div id="pgrid">${S.inv.map((p, i) => p
       ? `<button type="button" aria-label="${PT[p.k][1]} level ${p.t + 1}${selectedPart?.index === i ? ' selected' : ''}" aria-pressed="${selectedPart?.index === i}" class="pc ${selectedPart?.index === i ? 'selected' : ''}" data-i="${i}" style="border-color:${['#6b7280','#2fbf71','#4b6cf7','#a855f7','#ff9f1c'][p.t]}"><b>${PT[p.k][0]}</b><span>L${p.t + 1}</span></button>`
       : `<button type="button" aria-label="Empty part slot" class="pc empty" data-i="${i}"></button>`).join('')}</div>
       <p class="muted">Tap a part, then another of the same type and level to merge (max L5). Tap a selected part again to cancel. Install below on an eligible car. <b>Stage N needs every part at level N</b> plus Sal’s certification fee and real shop time.</p>
@@ -723,12 +733,16 @@ function renderSheet() {
       ${S.cars.filter(stageReady).map(c => stageCardHtml(c)).join('')}
       ${crateCardHtml()}
       <p class="muted">Bin full? Merge a matching pair to free a slot, install a part, or select one and confirm Discard. Ready quest rewards wait until there is space.</p>
+      <h3 class="sect">📦 Sidequests · free parts</h3>${questsHtml()}
       <div class="card"><h3>Blueprints (real money)</h3><p class="muted">Paid blueprints would unlock part upgrade tiers instantly. <b>Not live yet</b> — no checkout. Game cash still buys cars &amp; hires.</p><button class="btn sm" disabled>Store coming later</button></div>`;
   } else if (tab === 'drivers') {
-    b.innerHTML = S.drivers.map((d) => drvCard(d, true)).join('') +
-      `<h3>Applicants · 300-person pool</h3><p class="muted">6 at a time; hired and active customers excluded. Next shift shown in NY time.</p><button class="btn sm" data-moreapps="1">Next 6 applicants</button>` + S.apps.map((d) => drvCard(d, false)).join('');
+    const now = gameNow(), apps = [...S.apps].sort((x, y) => (onShift(y, now) - onShift(x, now)) || x.fee - y.fee);
+    b.innerHTML = `<p class="muted">Drivers <b>auto-assign</b> to cars and start trips on their own. 🟢 = on shift right now.</p>${carsWithoutDriver(S).length ? `<button class="btn g" data-act="hire">🧑 Quick-hire best on-shift driver</button>` : ''}` + S.drivers.map((d) => drvCard(d, true)).join('') +
+      `<h3>Applicants · 300-person pool</h3><p class="muted">6 at a time; hired and active customers excluded. Next shift shown in NY time.</p><button class="btn sm" data-moreapps="1">Next 6 applicants</button>` + apps.map((d) => drvCard(d, false)).join('');
   } else if (tab === 'fleet') {
-    b.innerHTML = S.cars.map((c) => {
+    b.innerHTML = yardHtml() + upgradesHtml() + lotCardHtml() +
+      `<h3 class="sect">Sal’s used car lot</h3>` + MODELS.map((m, i) => carShopCardHtml(m, i)).join('') +
+      `<h3 class="sect">Your cars · details</h3>` + S.cars.map((c) => {
       let extra = '';
       if (c.status === 'impounded') extra = `<button class="btn sm g" data-recover="${c.id}">Recover impound</button>`;
       if (c.status === 'totaled') extra = `<button class="btn sm" data-salvage="${c.id}">Salvage</button>`;
@@ -736,14 +750,7 @@ function renderSheet() {
       return `<div class="card"><h3>${carLabel(c)} · Stage ${c.stage + 1} ${c.status !== 'ok' ? '· ' + c.status : ''}${questing ? ' · 📦 quest' : ''}</h3>
         <div class="muted">${c.drv && drv(c.drv) ? personFace(drv(c.drv)) + ' ' + drv(c.drv).name : 'No driver'} · ${PTK.map((k) => PT[k][0] + (c.p[k] || 0)).join(' ')}</div>
         <p class="muted">${c.drv&&drv(c.drv)?driverStatus(drv(c.drv)):'No driver'}${c.travel?' · '+Math.round(c.travel.speedMps/.44704)+' mph · '+(c.travel.limitSource==='osm'?'OSM limit ':'ESTIMATED travel target ')+Math.round(c.travel.limitMps/.44704)+' mph':''}${c.status==='servicing'?' · 🔧 shop until '+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',second:'2-digit'}).format(c.serviceUntil):''}${typeof c.wear==='number'?' · wear '+Math.round((c.wear||0)*100)+'%':''}${c.trip?' · ~'+Math.ceil(tripETA(c)/60)+'m ETA · '+(c.trip.kind==='passenger'&&c.carry?'Rider: ':'Customer: ')+escapeXml(personName(S,c.trip.customerId)):''}</p><div class="row"><button class="btn sm b" data-car="${c.id}">Open</button><button class="btn sm" data-dashcam="${c.id}">🎥 Dashcam</button>${stageReady(c) ? stageButtonHtml(c) : ''}${!questing && c.status !== 'impounded' && c.status !== 'totaled' ? `<button class="btn sm r" data-sell="${c.id}">Sell to Sal · ${fmt(carAssetValue(c))}</button>` : ''}${extra}</div>${c.stage < STAGES.length - 1 && !stagePartsReady(c) ? `<div class="muted">Next stage needs all parts ≥ L${c.stage + 2}.</div>` : ''}</div>`;
-    }).join('') +
-      lotCardHtml() +
-      `<h3 class="sect">Sal’s used car lot</h3>` + MODELS.map((m, i) => carShopCardHtml(m, i)).join('') +
-      `<h3 class="sect">Fleet upgrades</h3>` + Object.entries(UPG).map(([k, u]) => {
-        const c = upCost(k); const l = S.up[k];
-        return `<div class="card"><h3>${u.n} <span class="muted">Lv ${l}/${u.max}</span></h3><div class="muted">${u.d}</div>
-          <button class="btn sm g" data-u="${k}" ${l >= u.max || S.cash < c ? 'disabled' : ''}>${l >= u.max ? 'Maxed' : 'Buy · ' + fmt(c)}</button></div>`;
-      }).join('');
+    }).join('');
   } else if (tab === 'shop') {
     ensureShop(S);
     const next = nextGradeDef(S);
@@ -768,22 +775,7 @@ function renderSheet() {
       <p class="muted">A deliberately ghetto garage. Layered clip-art only. Fleet-wide service speed ${maintenanceSpeedMul(S).toFixed(2)}× · durability ${durabilityMul(S).toFixed(2)}×. Grades gate on fleet size and car stage. Passives are cheaper incremental wrenches.</p>
       <h3>Upgrade tree</h3>${tree}<h3>Lower-tier passives</h3>${passives}`;
   } else if (tab === 'quests') {
-    const active = Object.values(S.quests.quests || {}).filter((q) => ['assigned', 'in_progress', 'completed'].includes(q.status));
-    b.innerHTML = `<p class="muted">Sidequests use <b>real wall-clock time</b>. Assigned driver <b>and</b> car pause normal deliveries until done. A manual quest overrides shift/sleep until its fixed deadline; it does not pay ordinary delivery income. Claim parts once.</p>` +
-      active.map((q) => {
-        const left = q.endsAt ? Math.max(0, q.endsAt - gameNow()) : q.durationMs;
-        const mins = Math.ceil(left / 60000);
-        return `<div class="card"><h3>${q.meta?.title || 'Quest'} · ${q.status}</h3>
-          <div class="muted">${faceFor(drv(+q.driverId) || {})} driver #${q.driverId} · car #${q.carId}<br>
-          ${q.status === 'completed' ? 'Ready to collect' : `~${mins} min left (real time)`}<br>
-          Reward: ${PT[q.rewardPart.k][0]} L${q.rewardPart.t + 1}</div>
-          ${q.status === 'completed' ? `<button class="btn sm g" data-claim="${q.id}">Collect part</button>` : ''}</div>`;
-      }).join('') +
-      `<h3>Available</h3>` + questBoard.map((qb, i) => `<div class="card"><h3>${qb.title}</h3>
-        <div class="muted">${Math.round(qb.durationMs / 60000)} min real · ${PT[qb.rewardPart.k][0]} L${qb.rewardPart.t + 1}</div>
-        <label class="muted">Car+driver pair</label>
-        <select id="qp${i}">${S.cars.filter((c) => c.status === 'ok' && c.drv && !c.disabled && !carOnSidequest(S.quests, c.id) && !driverOnSidequest(S.quests, c.drv) && drv(c.drv)).map((c) => `<option value="${c.id}:${c.drv}">${carLabel(c)} + ${drv(c.drv)?.name}</option>`).join('')}</select>
-        <button class="btn sm g" data-startq="${i}" ${!S.cars.some((c) => canAssignQuestGame({ car: c, driver: drv(c.drv), questState: S.quests }).ok) ? 'disabled' : ''}>Assign</button></div>`).join('');
+    b.innerHTML = questsHtml();
   } else if (tab === 'disputes') {
     if (unreadReportCount(S) > 0) { S.st.callinsRead = (S.st.callinsRead || 0) + unreadReportCount(S); track('callins', 1); }
     markReportsRead(S);
@@ -802,6 +794,63 @@ function renderSheet() {
   }
 }
 
+
+const CAR_ICON = ['🚙', '🚗', '🚐', '🏎️', '🚘', '🚖', '🚌', '🚚'];
+/** Merge yard: tap a car, then tap its identical twin (or drag one onto the other) to merge. */
+function yardHtml() {
+  const cars = liveCars();
+  if (!cars.length) return '';
+  const sel = yardSel != null ? S.cars.find((c) => c.id === yardSel) : null;
+  const tiles = cars.map((c) => {
+    const ok = carMergeable(S, c), twin = sel && sel.id !== c.id && mergeKey(sel) === mergeKey(c) && ok;
+    const cls = ['ytile', sel?.id === c.id ? 'sel' : '', twin ? 'twin' : '', ok ? '' : 'busy'].join(' ');
+    const st = c.status !== 'ok' ? (c.status === 'servicing' ? '🔧' : c.status === 'impounded' ? '🚓' : '⛔') : c.drv ? '' : '💤';
+    return `<button type="button" class="${cls}" data-yard="${c.id}" aria-label="${escapeXml(MODELS[c.m][0])} stage ${c.stage + 1}${mergeStarsOf(c) ? ', ' + mergeStarsOf(c) + ' merge stars' : ''}${ok ? '' : ', busy'}"><b>${CAR_ICON[c.m] || '🚗'}</b><span>T${c.m + 1}${c.stage ? ' S' + (c.stage + 1) : ''}</span><i>${'★'.repeat(Math.min(5, mergeStarsOf(c)))}${st}</i></button>`;
+  }).join('');
+  const pairs = mergePairs(S);
+  let hint = 'Tap a car, then its identical twin (same model + stage) to merge. Or drag one onto the other.';
+  if (sel) {
+    const twin = cars.find((c) => c.id !== sel.id && mergeKey(c) === mergeKey(sel) && carMergeable(S, c));
+    const g = twin ? canMergeCars(S, sel, twin) : null;
+    hint = !twin ? `No twin for this ${MODELS[sel.m][0]} yet — buy another one.` : g.ok ? `Tap the glowing twin: → ${MODELS[sel.m + 1][0]} ${'★'.repeat(g.stars)} · weld fee ${fmt(g.fee)}${g.weldMs ? ' · ' + fmtDur(g.weldMs) + ' in the shop' : ''}` : g.error;
+  }
+  const p0 = pairs[0], pv = p0 && mergePreview(p0.a, p0.b), g0 = p0 && canMergeCars(S, p0.a, p0.b);
+  const quick = p0 ? `<button class="btn ${g0.ok ? 'g' : ''}" data-act="merge" data-arg="${p0.a.id}:${p0.b.id}" ${g0.ok ? '' : 'disabled'}>🔀 Merge 2 ${escapeXml(MODELS[p0.m][0])} → ${escapeXml(MODELS[p0.m + 1][0])} · ${fmt(mergeFee(p0.m))}</button><div class="muted">${g0.ok ? `${fmt(pv.payBefore)} → ${fmt(pv.payAfter)} gross/trip on half the parking. Refill the freed spot with a cheap car = more total pay.` : escapeXml(g0.error)}</div>` : '';
+  return `<div class="card yard"><h3>🔀 Merge yard</h3><div class="ygrid" id="ygrid">${tiles}</div><p class="muted" id="yhint" aria-live="polite">${escapeXml(hint)}</p>${quick}</div>`;
+}
+function upgradesHtml() {
+  const rate = rateNow(), best = bestUpgrade(S, rate);
+  return `<h3 class="sect">⬆️ Upgrades · fleet-wide</h3>` + Object.keys(UPG).map((k) => {
+    const u = upgradeInfo(S, k, rate);
+    const pb = u.paybackMin != null ? ` · pays for itself in ~${u.paybackMin < 90 ? Math.max(1, Math.round(u.paybackMin)) + ' min' : Math.round(u.paybackMin / 60) + ' h'}` : '';
+    return `<div class="card upg ${best?.key === k ? 'best' : ''}"><h3>${escapeXml(u.name)} <span class="muted">Lv ${u.level}/${u.max}</span>${best?.key === k && !u.maxed ? ' <span class="stamp">BEST DEAL</span>' : ''}</h3><div class="muted">${escapeXml(u.desc)}</div>
+      ${u.maxed ? '<div class="muted">Maxed.</div>' : `<div class="upgfx">Now: <b>${escapeXml(u.now)}</b> → Next: <b>${escapeXml(u.next)}</b>${pb}</div>`}
+      <button class="btn sm g" data-u="${k}" ${u.maxed || !u.affordable ? 'disabled' : ''}>${u.maxed ? 'Maxed' : (u.affordable ? 'Buy · ' : 'Need ') + fmt(u.cost)}</button></div>`;
+  }).join('');
+}
+
+function questsHtml() {
+  const active = Object.values(S.quests.quests || {}).filter((q) => ['assigned', 'in_progress', 'completed'].includes(q.status));
+  return `<p class="muted">Sidequests use <b>real wall-clock time</b>. Assigned driver <b>and</b> car pause normal deliveries until done. A manual quest overrides shift/sleep until its fixed deadline; it does not pay ordinary delivery income. Claim parts once.</p>` +
+      active.map((q) => {
+        const left = q.endsAt ? Math.max(0, q.endsAt - gameNow()) : q.durationMs;
+        const mins = Math.ceil(left / 60000);
+        return `<div class="card"><h3>${q.meta?.title || 'Quest'} · ${q.status}</h3>
+          <div class="muted">${faceFor(drv(+q.driverId) || {})} driver #${q.driverId} · car #${q.carId}<br>
+          ${q.status === 'completed' ? 'Ready to collect' : `~${mins} min left (real time)`}<br>
+          Reward: ${PT[q.rewardPart.k][0]} L${q.rewardPart.t + 1}</div>
+          ${q.status === 'completed' ? `<button class="btn sm g" data-claim="${q.id}">Collect part</button>` : ''}</div>`;
+      }).join('') +
+      `<h3>Available</h3>` + questBoard.map((qb, i) => `<div class="card"><h3>${qb.title}</h3>
+        <div class="muted">${Math.round(qb.durationMs / 60000)} min real · ${PT[qb.rewardPart.k][0]} L${qb.rewardPart.t + 1}</div>
+        <label class="muted">Car+driver pair</label>
+        <select id="qp${i}">${S.cars.filter((c) => c.status === 'ok' && c.drv && !c.disabled && !carOnSidequest(S.quests, c.id) && !driverOnSidequest(S.quests, c.drv) && drv(c.drv)).map((c) => `<option value="${c.id}:${c.drv}">${carLabel(c)} + ${drv(c.drv)?.name}</option>`).join('')}</select>
+        <button class="btn sm g" data-startq="${i}" ${!S.cars.some((c) => canAssignQuestGame({ car: c, driver: drv(c.drv), questState: S.quests }).ok) ? 'disabled' : ''}>Assign</button></div>`).join('');
+}
+function crateQuickHtml() {
+  const cost = crateCost(crateDay().bought);
+  return `<button class="btn" data-crate="1" ${S.cash < cost || S.inv.indexOf(null) < 0 ? 'disabled' : ''}>🗑️ Dig crate · ${fmt(cost)}</button>`;
+}
 function stageButtonHtml(c) {
   const cost = stageCertCost(c), ms = stageShopMs(c, maintenanceSpeedMul(S));
   return `<button class="btn sm g" data-stage="${c.id}" ${S.cash < cost ? 'disabled' : ''}>⭐ Stage ${c.stage + 2} · ${fmt(cost)} · ${fmtDur(ms)} in shop</button>`;
@@ -838,7 +887,7 @@ function carShopCardHtml(m, i) {
 
 function drvCard(d, mine) {
   const car = mine && S.cars.find((c) => c.drv === d.id);
-  return `<div class="card"><h3>${personFace(d)} ${d.name} <span class="stars">${'★'.repeat(drvStars(d))}</span></h3>
+  return `<div class="card"><h3>${personFace(d)} ${d.name} <span class="stars">${'★'.repeat(drvStars(d))}</span> ${onShift(d, gameNow()) ? '<span title="On shift now">🟢</span>' : '<span title="Off shift">🌙</span>'}</h3>
     <div class="muted">Fictional ID ${d.personId||'pending'} · ${driverStatus(d)}</div>
     ${isAiDriver(d.personId)?'<div class="muted">Selectable autonomous robot · trash-talks traffic · beep-boop enabled</div>':''}
     ${(()=>{const p=d.personId&&getCharacter(d.personId);return p?`<div class="muted">${escapeXml(p.personality.quirk)} ${escapeXml(p.personality.clue)}</div>`:''})()}
@@ -1131,6 +1180,7 @@ function syncBillsTraffic(now) {
   const next = billsActive(S.bills, now);
   if (next !== billsTrafficClear) {
     billsTrafficClear = next;
+    if (next && running) phoneMsg('bills-' + dayKey(now), 'bills', 'BILLS ARE ON. Food profit is 2×, the roads are empty, everybody’s at a bar. GO GO GO. (Uncle Ray is crying already.)', PRIO.urgent, { kind: 'ok', label: '🏈 Let’s go Buffalo' }, { ttlMs: 3 * 3600e3, cooldownMs: 6 * 3600e3 });
     pathCache.clear(); gpsAcc = 1;
     rebuildAmbient();
   }
@@ -1221,6 +1271,7 @@ let r7Acc = 0, lastReportSeen = null;
 function stepR7(now) {
   if (performance.now() - r7Acc < 1000) return;
   r7Acc = performance.now();
+  phoneTick(now);
   const r = tickEvents(S, now, { ratePerMin: rateNow(), hasFleet: S.cars.some((c) => c.drv) });
   if (r) {
     sfx(S, 'event');
@@ -1230,7 +1281,9 @@ function stepR7(now) {
     const payTxt = r.def.payMul !== 1 ? ` · trip pay ×${r.def.payMul} for ${r.def.mins} min` : '';
     S.reports.items.unshift({ id: 'evt-' + S.events.seq, at: now, kind: 'event', name: r.def.title, text: r.def.text + cashTxt + payTxt, unread: true });
     S.reports.items = S.reports.items.slice(0, 50); S.reports.unread = (S.reports.unread || 0) + 1;
-    toast(`📣 ${r.def.title}${cashTxt}${payTxt}`);
+    if (r.def.payMul > 1) phoneMsg('evt-' + S.events.seq, 'city', `🔥 ${r.def.title}: ${r.def.text}${payTxt}`, PRIO.urgent, { kind: 'ok', label: '🔥 Let’s go' }, { ttlMs: (r.def.mins || 10) * 60e3, cooldownMs: 0 });
+    else if (r.cash < 0) phoneMsg('evt-' + S.events.seq, 'city', `${r.def.title}: ${r.def.text}${cashTxt}`, PRIO.urgent, { kind: 'ok', label: '😩 Fine. FINE.' }, { ttlMs: 30 * 60e3, cooldownMs: 0 });
+    else toast(`📣 ${r.def.title}${cashTxt}${payTxt}`);
     refreshNav(); save();
   }
   // Ring for fresh driver call-ins (ocean "am lost" too).
@@ -1368,6 +1421,266 @@ function handleR7Click(D) {
   return false;
 }
 
+
+// ---------------------------------------------------------------- 0.8.0 one-tap actions
+function hireApp(a) {
+  const vouch = ensureTokens(S).hireVouchers > 0;
+  if (!a || (!vouch && S.cash < a.fee)) { if (a) { sfx(S, 'error'); toast(`Need ${fmt(a.fee)} to hire ${a.name}.`); } return false; }
+  if (activeCustomerIds(S).has(a.personId) || hiredPeople(S).has(a.personId)) { toast('Already hired or on an active delivery — try another applicant'); return false; }
+  applyRuntimeProgress(gameNow());
+  if (vouch) { S.tokens.hireVouchers--; toast('🎟️ Cousin Vinny voucher used — hire is free. Vinny “knows a guy.”'); } else S.cash -= a.fee;
+  S.drivers.push(a); S.apps = S.apps.filter((x) => x.id !== a.id); const next = newApp(); if (next) S.apps.push(next); reconcileCustomers(S);
+  S.st.hires = (S.st.hires || 0) + 1; track('hire', 1); sfx(S, isAiDriver(a.personId) ? 'robot' : 'horn');
+  assign(); if (S.tut === 1) S.tut = 2;
+  const turbo = grantRookieTurbo(S, gameNow());
+  if (turbo) { turboFlash(turbo.mult); toast(`🥤 Mom’s energy drink: driving ×${turbo.mult} for 5 min. ${a.name} can see sounds now.`); }
+  else if (!vouch) toast(onShift(a, gameNow()) ? `Hired ${a.name}. Already in the car, somehow.` : `Hired ${a.name} — off shift right now, starts ${driverStatus(a).split('next ')[1]?.split(' NY')[0] || 'later'} NY.`);
+  checkMiles(); save(); renderSheet(); hud(); refreshNav();
+  return true;
+}
+function quickHire() {
+  const a = pickHire(S, gameNow());
+  if (!a) { sfx(S, 'error'); toast('Nobody affordable is applying. Earn a little, or check 🧑 Drivers.'); openTab('drivers'); return false; }
+  return hireApp(a);
+}
+function buyCar(i) {
+  const cost = carCost(i);
+  if (!MODELS[i] || !modelUnlocked(S, i)) { sfx(S,'error'); toast(`🔒 Sal won't sell that until shop Grade ${MODEL_UNLOCK_GRADE[i]}.`); return false; }
+  if (liveCars().length >= garageSlots(S)) { sfx(S,'error'); toast('🅿️ Lot is full. Pave another spot — or merge two identical cars to free one.'); return false; }
+  if (S.cash < cost) { sfx(S,'error'); toast(`Need ${fmt(cost)}. Sal checked your pockets.`); return false; }
+  applyRuntimeProgress(gameNow());
+  S.cash -= cost; S.econ.spent += cost; const car = newCar(i); car.basis = cost; S.cars.push(car);
+  S.st.carsBought = (S.st.carsBought || 0) + 1; track('buyCar', 1);
+  const wait = MODEL_DELIVERY_MS[i] || 0;
+  if (wait > 0) {
+    sendToService(S, car, gameNow(), 'dealer'); car.serviceUntil = gameNow() + wait; car.trip = null;
+    toast(`🚚 ${MODELS[i][0]} arrives in ${fmtDur(wait)}. ${DEALER_EXCUSES[car.id % DEALER_EXCUSES.length]}`);
+  } else toast('New ' + MODELS[i][0] + ' — still smells like someone else’s fries.');
+  sfx(S, 'bigCash'); assign();
+  if (S.tut === 0) S.tut = 1; checkMiles(); save(); renderSheet(); hud();
+  return true;
+}
+function buyUpgrade(k) {
+  const c = upCost(k);
+  if (!UPG[k] || S.up[k] >= UPG[k].max) return false;
+  if (S.cash < c) { sfx(S, 'error'); toast(`Need ${fmt(c)} for ${UPG[k].n}.`); return false; }
+  S.cash -= c; S.econ.spent += c; S.up[k]++; track('upgrade', 1); sfx(S, 'upgrade');
+  const info = upgradeInfo(S, k, rateNow());
+  toast(`⬆️ ${UPG[k].n} level ${S.up[k]}: now ${info.now}.`);
+  checkMiles(); save(); renderSheet(); hud();
+  return true;
+}
+function stageCar(c) {
+  if (!c) return false;
+  const cost = stageCertCost(c);
+  if (!(stageReady(c) && S.cash >= cost)) return false;
+  applyRuntimeProgress(gameNow());
+  if (!stageReady(c)) return false;
+  selectedPart = null; S.cash -= cost; S.econ.spent += cost;
+  const ms = stageShopMs(c, maintenanceSpeedMul(S));
+  sendToService(S, c, gameNow(), 'stage'); c.serviceUntil = gameNow() + ms; c.pendingStage = c.stage + 1; c.trip = null;
+  S.st.stageUps = (S.st.stageUps || 0) + 1; track('stageUp', 1); sfx(S, 'wrench');
+  toast(`⭐ Sal is certifying Stage ${c.pendingStage + 1}. Back in ${fmtDur(ms)}. He is wearing safety goggles on his forehead.`);
+  assign(); save(); renderSheet(); hud();
+  return true;
+}
+function paveSlot() { return handleR7Click({ slot: '1' }); }
+let yardSel = null, yardTap = () => {};
+function doMerge(idA, idB) {
+  const a = S.cars.find((c) => c.id === +idA), b = S.cars.find((c) => c.id === +idB);
+  const gate = canMergeCars(S, a, b);
+  if (!gate.ok) { sfx(S, 'error'); toast(gate.error); yardSel = null; renderSheet(); return false; }
+  applyRuntimeProgress(gameNow());
+  const before = mergePreview(a, b);
+  const r = mergeCars(S, idA, idB, gameNow());
+  if (!r.ok) { sfx(S, 'error'); toast(r.error); return false; }
+  if (r.weldMs > 0) { sendToService(S, r.car, gameNow(), 'dealer'); r.car.serviceUntil = gameNow() + r.weldMs; r.car.trip = null; }
+  yardSel = null; track('merge', 1);
+  sfx(S, 'tierUp'); turboFlashText(`MERGE! ${MODELS[r.target][0].toUpperCase()} ${'★'.repeat(r.stars)}`);
+  floats.push({ x: r.car.x, y: (r.car.y || 0) - 14, txt: '🔀 ' + MODELS[r.target][0] + ' ' + '★'.repeat(r.stars), a: 0 });
+  toast(`🔀 Sal welded them into a ${MODELS[r.target][0]} ${'★'.repeat(r.stars)} · pays ${fmt(before.payAfter)}/trip gross${r.weldMs ? ` · weld ${fmtDur(r.weldMs)}` : ''} · 1 spot freed. The seam whistles.`);
+  assign(); checkMiles(); save(); renderSheet(); hud(); refreshNav();
+  return true;
+}
+function quickMerge(arg) {
+  if (arg) { const [a, b] = String(arg).split(':'); return doMerge(a, b); }
+  const p = readyMergePairs(S)[0] || mergePairs(S)[0];
+  if (!p) { toast('Need two identical cars (same model + stage). Buy a twin!'); openTab('fleet'); return false; }
+  return doMerge(p.a.id, p.b.id);
+}
+function openTab(t) { tab = t; selectedPart = null; if (t === 'parts') { ensurePhone(S).flags.openedParts = true; } refreshNav(); renderSheet(); $('sheet').classList.add('open'); }
+function followFirstCar() {
+  const c = S.cars.find((x) => x.drv && x.status === 'ok') || S.cars[0];
+  $('sheet').classList.remove('open');
+  if (c?.drv) { followId = c.drv; renderDriverStrip(); }
+  if (c) { ensureCarPos(c); cam.x = c.x; cam.y = c.y; cam.z = Math.max(cam.z, 0.9); }
+}
+/** One executor for phone buttons, the NEXT bar and the quick-action bar. */
+function doAction(kind, arg) {
+  switch (kind) {
+    case 'hire': return quickHire();
+    case 'buy': return buyCar(Number.isInteger(+arg) ? +arg : 0);
+    case 'merge': return quickMerge(arg);
+    case 'upgrade': return buyUpgrade(arg || bestUpgrade(S, rateNow())?.key);
+    case 'stage': return stageCar(S.cars.find((c) => c.id === +arg));
+    case 'slot': return paveSlot();
+    case 'follow': followFirstCar(); return true;
+    case 'collect': doCollectStash(); return true;
+    case 'recover': recoverImpound(+arg); return true;
+    case 'claim': claimQuest(arg); return true;
+    case 'tab': openTab(arg); return true;
+    case 'automerge': return autoMergePartsUi();
+    default: return true;
+  }
+}
+function autoMergePartsUi() {
+  const r = autoMergeParts(S);
+  if (!r.merged) { toast('No matching part pairs yet. Same part + same level merge.'); return false; }
+  S.st.merges = (S.st.merges || 0) + r.merged; track('merge', r.merged); sfx(S, 'wrench');
+  toast(`🧩 Merged ${r.merged} pair${r.merged > 1 ? 's' : ''}: ${r.made.map((p) => PT[p.k][0] + 'L' + (p.t + 1)).join(' ')}`);
+  selectedPart = null; checkMiles(); save(); renderSheet(); hud(); refreshNav();
+  return true;
+}
+function turboFlashText(text) {
+  const el = $('turboFx'); if (!el) return;
+  el.classList.remove('go'); void el.offsetWidth; el.querySelector('b').textContent = text; el.classList.add('go');
+}
+
+
+// ---------------------------------------------------------------- 0.8.0 📱 Boss Phone UI
+let phoneOpen = false, phoneAuto = false, phoneHideT = 0, phoneView = 'msg';
+function phoneMsg(key, from, text, priority, action, extra = {}) {
+  if (!S) return null;
+  const r = phoneEnqueue(S, { key, from, text, priority, action, ...extra }, gameNow());
+  if (r.buzz) phoneBuzz();
+  if (r.queued) { renderPhone(); maybeAutoOpenPhone(); updatePhoneBadge(); }
+  return r;
+}
+function phoneBuzz() {
+  if (!worldAdvancingOffline()) sfx(S, 'callin');
+  try { navigator.vibrate?.([60, 40, 60]); } catch {}
+  const b = $('phoneBtn'); if (!b) return;
+  b.classList.remove('buzz'); void b.offsetWidth; b.classList.add('buzz');
+}
+const titleUp = () => { const t = $('title'); return !!t && !t.hidden && t.style.display !== 'none'; };
+function phoneStale(m) {
+  const a = m.action; if (!a) return false;
+  if (a.kind === 'claim') return S.quests.quests?.[a.arg]?.status !== 'completed';
+  if (a.kind === 'recover') return S.cars.find((c) => c.id === +a.arg)?.status !== 'impounded';
+  if (a.kind === 'collect') return !(S.stash.amount > 0.5);
+  if (a.kind === 'merge' && !m.tut) { const [x, y] = String(a.arg || '').split(':'); return !canMergeCars(S, S.cars.find((c) => c.id === +x), S.cars.find((c) => c.id === +y)).ok; }
+  return false;
+}
+function prunePhone() {
+  const P = ensurePhone(S), now = gameNow();
+  for (const m of [...P.queue]) if (phoneStale(m)) phoneDismiss(S, m.id, now);
+}
+function maybeAutoOpenPhone() {
+  if (!S || phoneOpen || titleUp() || document.querySelector('.modal')) return;
+  const m = phoneCurrent(S, gameNow());
+  if (m && shouldAutoOpen(S, m, gameNow())) { noteAutoOpen(S, m, gameNow()); openPhone({ auto: true }); }
+}
+function openPhone({ auto = false, view = 'msg' } = {}) {
+  phoneOpen = true; phoneAuto = auto; phoneView = view;
+  prunePhone(); renderPhone();
+  const el = $('phone'); el.classList.add('open'); el.setAttribute('aria-hidden', 'false');
+  $('phoneBtn')?.setAttribute('aria-expanded', 'true');
+  clearTimeout(phoneHideT);
+  if (auto) phoneHideT = setTimeout(() => { if (phoneAuto) closePhone(); }, AUTO_HIDE_MS);
+  else { phoneMarkRead(S); (el.querySelector('[data-pact]') || el.querySelector('[data-pclose]'))?.focus(); }
+  updatePhoneBadge();
+}
+function closePhone() {
+  phoneOpen = false; phoneAuto = false; clearTimeout(phoneHideT);
+  const el = $('phone'); if (!el) return;
+  el.classList.remove('open'); el.setAttribute('aria-hidden', 'true');
+  $('phoneBtn')?.setAttribute('aria-expanded', 'false');
+  updatePhoneBadge();
+}
+function updatePhoneBadge() {
+  const b = $('phoneBadge'); if (!b || !S) return;
+  const n = badgeCount(S), calls = unreadReportCount(S) + S.disputes.length;
+  b.hidden = !(n || calls); b.textContent = n ? String(n) : '•';
+}
+function renderPhone() {
+  const body = $('phoneBody'); if (!body || !S) return;
+  const now = gameNow(), P = ensurePhone(S), m = phoneCurrent(S, now);
+  const ago = (t) => { const s = Math.max(0, Math.round((now - t) / 1000)); return s < 60 ? 'now' : s < 3600 ? Math.round(s / 60) + 'm' : Math.round(s / 3600) + 'h'; };
+  const who = (id) => CONTACTS[id] || CONTACTS.deb;
+  let html = '';
+  if (phoneView === 'inbox' || !m) {
+    const calls = unreadReportCount(S) + S.disputes.length;
+    html = `<div class="pinbox">${P.queue.map((q) => `<button class="pthread ${q.priority >= PRIO.urgent ? 'urgent' : ''}" data-pshow="${q.id}"><b>${who(q.from).avatar} ${escapeXml(who(q.from).name)}</b><span>${escapeXml(q.text)}</span></button>`).join('')}
+      <button class="pthread" data-pcalls="1"><b>📞 Driver call-ins & complaints${calls ? ` · ${calls} new` : ''}</b><span>Reports, compliments, complaints, the robot.</span></button>
+      ${P.log.slice(0, 8).map((l) => `<div class="pold"><b>${who(l.from).avatar} ${escapeXml(who(l.from).name)}</b> <span class="muted">${ago(l.at)}</span><div>${escapeXml(l.text)}</div></div>`).join('') || (P.queue.length ? '' : '<p class="muted">No texts. Suspiciously quiet. Deb is probably at lunch.</p>')}</div>`;
+  } else {
+    const c = who(m.from), more = P.queue.length - 1;
+    html = `<div class="pmsg ${m.priority >= PRIO.urgent ? 'urgent' : ''}"><div class="pfrom"><span class="pav" aria-hidden="true">${c.avatar}</span><b>${escapeXml(c.name)}</b><span class="muted">${ago(m.at)}${m.priority >= PRIO.urgent ? ' · URGENT' : m.tut ? ' · tutorial' : ''}</span></div>
+      <div class="bubble">${escapeXml(m.text)}</div>
+      <div class="pacts">${m.action && m.action.kind !== 'ok' ? `<button class="btn g" data-pact="${m.id}">${escapeXml(m.action.label)}</button>` : `<button class="btn g" data-pact="${m.id}">${escapeXml(m.action?.label || '👍 Got it')}</button>`}
+      <button class="btn sm" data-pdismiss="${m.id}">${m.tut ? 'Skip step' : 'Later'}</button>${m.tut ? '<button class="btn sm" data-pskip="1">Skip tutorial</button>' : ''}</div>
+      ${more > 0 ? `<button class="pmore" data-pinbox="1">+${more} more text${more > 1 ? 's' : ''}</button>` : ''}</div>`;
+  }
+  if (body._h !== html) { body.innerHTML = html; body._h = html; }
+}
+function phoneClick(e) {
+  const t = e.target.closest('button'); if (!t) return;
+  phoneAuto = false; clearTimeout(phoneHideT);
+  const D = t.dataset, now = gameNow();
+  if (D.pclose != null) { closePhone(); $('phoneBtn')?.focus(); return; }
+  if (D.pinbox != null) { phoneView = phoneView === 'inbox' ? 'msg' : 'inbox'; renderPhone(); return; }
+  if (D.pcalls) { closePhone(); openTab('disputes'); return; }
+  if (D.pshow) { const P = ensurePhone(S), i = P.queue.findIndex((q) => q.id === D.pshow); if (i > 0) { const [q] = P.queue.splice(i, 1); P.queue.unshift(q); } phoneView = 'msg'; renderPhone(); return; }
+  if (D.pskip) { phoneSkipTutorial(S, now); save(); renderPhone(); toast('Tutorial skipped. Deb sighs audibly.'); return; }
+  if (D.pdismiss) { phoneDismiss(S, D.pdismiss, now); syncTutorial(S, now); save(); renderPhone(); if (!phoneCurrent(S, now)) closePhone(); updatePhoneBadge(); return; }
+  if (D.pact) {
+    const m = ensurePhone(S).queue.find((q) => q.id === D.pact); if (!m) return;
+    const kind = m.action?.kind || 'ok';
+    const ok = doAction(kind, m.action?.arg);
+    if (ok === false) { renderPhone(); return; }
+    // Tutorial steps leave on their own when the thing is actually done; everything else is handled now.
+    if (!m.tut || kind === 'ok' || kind === 'tab') phoneDismiss(S, m.id, now, { acted: true });
+    syncTutorial(S, gameNow()); save(); closePhone(); hud();
+  }
+}
+/** Next-step objective: tutorial step → best quick action → goal ladder. */
+function nextObjective() {
+  const st = tutorialStep(S);
+  if (st) return { text: `📱 NEXT: ${st.short}`, kind: st.action.kind, arg: st.action.arg, tut: true };
+  const q = quickActions(S, { now: gameNow(), ratePerMin: rateNow() }, 1)[0];
+  if (q?.enabled) return { text: `👉 NEXT: ${q.label} · ${q.sub}`, kind: q.kind, arg: q.arg };
+  return { text: nextGoalLine(S), kind: 'tab', arg: 'goal' };
+}
+function renderQuickBar() {
+  const el = $('quick'); if (!el) return;
+  const qa = quickActions(S, { now: gameNow(), ratePerMin: rateNow() }, 3);
+  const html = qa.map((q) => `<button type="button" class="qa ${q.kind}" data-qa="${q.kind}" data-arg="${q.arg ?? ''}" ${q.enabled ? '' : 'disabled'}><b>${q.icon} ${escapeXml(q.label)}</b><span>${escapeXml(q.sub)}</span></button>`).join('');
+  if (el._h !== html) { el.innerHTML = html; el._h = html; }
+}
+let phoneAcc = 0, lastStashFull = false;
+function phoneTick(now) {
+  if (performance.now() - phoneAcc < 1000) return;
+  phoneAcc = performance.now();
+  const P = ensurePhone(S);
+  const before = P.queue.length;
+  const msg = syncTutorial(S, now);
+  prunePhone();
+  if (P.tut.finished) {
+    const rp = readyMergePairs(S)[0];
+    if (rp) phoneMsg('merge-' + rp.key, 'sal', `Two identical ${MODELS[rp.m][0]}s in your lot. I could weld ’em into a ${MODELS[rp.m + 1][0]} right now for ${fmt(mergeFee(rp.m))}. I have a torch and no supervision.`, PRIO.urgent, { kind: 'merge', arg: `${rp.a.id}:${rp.b.id}`, label: '🔀 Merge them' }, { cooldownMs: 15 * 60e3, ttlMs: 5 * 60e3 });
+    if (carsWithoutDriver(S).length) phoneMsg('nodriver', 'deb', 'A car of yours has no driver. It’s just sitting there idling emotionally.', PRIO.nudge, { kind: 'hire', label: '🧑 Hire a driver' }, { cooldownMs: 10 * 60e3 });
+    const crewed = liveCars().filter((c) => c.drv && c.status === 'ok');
+    if (crewed.length && !crewed.some(isCarEarning) && !crewed.some((c) => carOnSidequest(S.quests, c.id))) phoneMsg('asleep', 'deb', 'Everybody clocked out or fell asleep. Hire someone who’s 🟢 on shift, or let ’em sleep — the stash fills while you’re away.', PRIO.urgent, { kind: 'hire', label: '🧑 Hire someone on shift' }, { cooldownMs: 30 * 60e3, ttlMs: 10 * 60e3 });
+  }
+  const full = S.stash.amount > 0.5 && (S.stash.accruedMs || 0) >= (S.stash.capMs || STASH_CAP_MS);
+  if (full && !lastStashFull) phoneMsg('stashfull', 'deb', `The stash is FULL (${fmt(S.stash.amount)}). Money is literally falling out of the bag. Collect it so it refills.`, PRIO.urgent, { kind: 'collect', label: '💵 Collect' }, { cooldownMs: 60 * 60e3 });
+  lastStashFull = full;
+  if (msg || P.queue.length !== before) { renderPhone(); maybeAutoOpenPhone(); }
+  else if (phoneOpen) renderPhone();
+  else maybeAutoOpenPhone();
+  updatePhoneBadge();
+}
+
 function victory() {
   const m = document.createElement('div');
   m.className = 'modal';
@@ -1383,17 +1696,8 @@ function applyOfflineOnBoot() {
   applyRuntimeProgress(now,{offline:true});
   updateQuests(now);
   if (S.stash.amount >= 1) {
-    const m = document.createElement('div');
-    m.className = 'modal';
-    m.innerHTML = `<div class="box"><h2>📦 Overnight stash</h2>
-      <p>Your actual completed trips earned into a capped stash while away. No instant $/90s shortcut.</p>
-      <p><b style="color:#7dff9b">${fmt(S.stash.amount)}</b> waiting · ${(STASH_CAP_MS / 3600e3)}h cap.</p>
-      <p class="muted">Collect to empty the stash so it can fill again. Offline completed trips go here; online completed trips pay cash. Home/sleep/quest time earns nothing.</p>
-      <button class="btn g" id="bootCollect">Collect stash</button>
-      <button class="btn">Later</button></div>`;
-    document.body.appendChild(m);
-    m.querySelector('#bootCollect').onclick = () => { doCollectStash(); m.remove(); };
-    m.querySelectorAll('.btn:not(#bootCollect)').forEach((b) => (b.onclick = () => m.remove()));
+    // 0.8.0: a phone text with one Collect button instead of a blocking modal.
+    phoneMsg('stash', 'deb', `While you were out, the crew finished real trips: ${fmt(S.stash.amount)} is in the stash (${STASH_CAP_MS / 3600e3}h cap). Home, sleep and quest time earned nothing. Collect it so it can refill.`, PRIO.urgent, { kind: 'collect', label: `💵 Collect ${fmt(S.stash.amount)}` }, { cooldownMs: 0 });
   }
 }
 
@@ -1410,15 +1714,45 @@ function doCollectStash() {
 function wireUi() {
   $('nav').onclick = (e) => {
     const t = e.target.closest('button')?.dataset.t;
-    if (t) { tab = t; selectedPart = null; refreshNav(); renderSheet(); $('sheet').classList.add('open'); }
+    if (t) { yardSel = null; openTab(t); }
   };
-  $('x').onclick = () => { selectedPart = null; $('sheet').classList.remove('open'); };
+  $('x').onclick = () => { selectedPart = null; yardSel = null; $('sheet').classList.remove('open'); };
   $('home').onclick = () => {
     followId = null;
     const p = MAP.nodes[MAP.hq];
     cam.x = p.x; cam.y = p.y; cam.z = 0.5;
   };
   $('collectStash').onclick = doCollectStash;
+  // 0.8.0: one-tap quick bar, tappable NEXT objective, Boss Phone.
+  if ($('quick')) $('quick').onclick = (e) => { const q = e.target.closest('[data-qa]'); if (q && !q.disabled) { sfx(S, 'tap'); doAction(q.dataset.qa, q.dataset.arg); } };
+  if ($('nextGoal')) $('nextGoal').onclick = () => { const o = nextObjective(); doAction(o.kind, o.arg); };
+  if ($('phoneBtn')) $('phoneBtn').onclick = () => { if (phoneOpen) closePhone(); else openPhone({ view: phoneCurrent(S, gameNow()) ? 'msg' : 'inbox' }); };
+  if ($('phone')) { $('phone').onclick = phoneClick; $('phone').addEventListener('pointerdown', () => { phoneAuto = false; clearTimeout(phoneHideT); }); }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (phoneOpen) { closePhone(); $('phoneBtn')?.focus(); }
+    else if ($('sheet').classList.contains('open')) { selectedPart = null; yardSel = null; $('sheet').classList.remove('open'); }
+  });
+  $('play')?.addEventListener('click', () => setTimeout(() => { syncTutorial(S, gameNow()); renderPhone(); maybeAutoOpenPhone(); hud(); }, 350));
+  // Merge yard drag: drop one car tile onto its twin.
+  let yardDrag = null, yardSuppress = false;
+  $('sbody').addEventListener('pointerdown', (e) => { const t = e.target.closest('[data-yard]'); yardDrag = t ? { id: +t.dataset.yard, x: e.clientX, y: e.clientY } : null; });
+  $('sbody').addEventListener('pointerup', (e) => {
+    if (!yardDrag) return;
+    const d = yardDrag; yardDrag = null;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12) return;
+    const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-yard]');
+    if (t && +t.dataset.yard !== d.id) { yardSuppress = true; setTimeout(() => (yardSuppress = false), 400); doMerge(d.id, +t.dataset.yard); }
+  });
+  yardTap = (id) => {
+    if (yardSuppress) return;
+    const c = S.cars.find((x) => x.id === id); if (!c) return;
+    if (yardSel === id) { yardSel = null; renderSheet(); return; }
+    const sel = yardSel != null && S.cars.find((x) => x.id === yardSel);
+    if (sel && mergeKey(sel) === mergeKey(c) && carMergeable(S, c)) { doMerge(sel.id, c.id); return; }
+    if (!carMergeable(S, c)) { toast(c.m >= MODELS.length - 1 ? 'Top tier already. Sal’s torch can’t go higher.' : 'That car is busy (shop, quest, impound). Try again later.'); return; }
+    yardSel = id; sfx(S, 'tap'); renderSheet();
+  };
   if ($('muteBtn')) $('muteBtn').onclick = () => { const m = toggleMute(S); save(); hud(); if (!m) sfx(S, 'tap'); toast(m ? '🔇 Muted. The robot is sulking.' : '🔊 Sound on. Brace for beeps.'); };
   if ($('tokenChip')) $('tokenChip').onclick = () => { tab = 'tokens'; refreshNav(); renderSheet(); $('sheet').classList.add('open'); };
   if ($('passMini')) $('passMini').onclick = () => { tab = 'pass'; refreshNav(); renderSheet(); $('sheet').classList.add('open'); };
@@ -1449,6 +1783,8 @@ function wireUi() {
     const b = e.target.closest('button, [data-i]');
     if (!b || b.disabled) return;
     const D = b.dataset;
+    if (D.act) { doAction(D.act, D.arg); return; }
+    if (D.yard) { yardTap(+D.yard); return; }
     if (D.dashcam != null) { applyRuntimeProgress(gameNow());track('dashcam',1);openDashcam(S,D.dashcam,{now:gameNow,beforeAction:()=>applyRuntimeProgress(gameNow()),onChange:()=>{save();hud();}});return; }
     if (D.shopgrade != null) {
       const r=unlockShopGrade(S);
@@ -1477,16 +1813,7 @@ function wireUi() {
     }
     if(D.moreapps){rollApps(true);save();renderSheet();return;}
     if(handleR7Click(D))return;
-    if (D.h) {
-      const a = S.apps.find((x) => x.id === +D.h);
-      const vouch = ensureTokens(S).hireVouchers > 0;
-      if (!a || (!vouch && S.cash < a.fee)) return;
-      if(activeCustomerIds(S).has(a.personId)||hiredPeople(S).has(a.personId)){toast('Already hired or on an active delivery — try another applicant');return;}
-      applyRuntimeProgress(gameNow());
-      if (vouch) { S.tokens.hireVouchers--; toast('🎟️ Cousin Vinny voucher used — hire is free. Vinny “knows a guy.”'); } else S.cash -= a.fee; S.drivers.push(a); S.apps = S.apps.filter((x) => x.id !== a.id); const next=newApp();if(next)S.apps.push(next);reconcileCustomers(S);
-      S.st.hires=(S.st.hires||0)+1;track('hire',1);sfx(S,isAiDriver(a.personId)?'robot':'horn');
-      assign(); if (S.tut === 1) S.tut = 2; toast('Hired ' + a.name); checkMiles(); save(); renderSheet(); hud(); refreshNav();
-    }
+    if (D.h) hireApp(S.apps.find((x) => x.id === +D.h));
     if (D.f && confirm('Fire this driver?')) {
       const d = drv(+D.f); if (!d) return;
       if (driverOnSidequest(S.quests, d.id) || S.cars.some(c => c.drv === d.id && carOnSidequest(S.quests, c.id))) { toast('Driver reserved until sidequest completes'); return; }
@@ -1495,40 +1822,9 @@ function wireUi() {
       S.drivers = S.drivers.filter((x) => x.id !== d.id);
       assign(); toast('Fired ' + d.name); save(); renderSheet();
     }
-    if (D.buy != null) {
-      const i = +D.buy, cost = carCost(i);
-      if (!MODELS[i] || !modelUnlocked(S, i)) { sfx(S,'error'); toast(`🔒 Sal won't sell that until shop Grade ${MODEL_UNLOCK_GRADE[i]}.`); return; }
-      if (liveCars().length >= garageSlots(S)) { sfx(S,'error'); toast('🅿️ Lot is full. Pave another spot first.'); return; }
-      if (S.cash < cost) return;
-      applyRuntimeProgress(gameNow());
-      S.cash -= cost; S.econ.spent += cost; const car = newCar(i); S.cars.push(car);
-      S.st.carsBought = (S.st.carsBought || 0) + 1; track('buyCar', 1);
-      const wait = MODEL_DELIVERY_MS[i] || 0;
-      if (wait > 0) {
-        sendToService(S, car, gameNow(), 'dealer'); car.serviceUntil = gameNow() + wait; car.trip = null;
-        toast(`🚚 ${MODELS[i][0]} arrives in ${fmtDur(wait)}. ${DEALER_EXCUSES[car.id % DEALER_EXCUSES.length]}`);
-      } else toast('New ' + MODELS[i][0] + ' — still smells like someone else’s fries.');
-      sfx(S, 'bigCash'); assign();
-      if (S.tut === 0) S.tut = 1; checkMiles(); save(); renderSheet(); hud();
-    }
-    if (D.u) {
-      const c = upCost(D.u);
-      if (S.cash >= c && S.up[D.u] < UPG[D.u].max) { S.cash -= c; S.econ.spent += c; S.up[D.u]++; track('upgrade', 1); sfx(S, 'upgrade'); save(); renderSheet(); hud(); }
-    }
-    if (D.stage) {
-      const c = S.cars.find((x) => x.id === +D.stage);
-      const cost = stageCertCost(c);
-      if (stageReady(c) && S.cash >= cost) {
-        applyRuntimeProgress(gameNow());
-        if (!stageReady(c)) return;
-        selectedPart = null; S.cash -= cost; S.econ.spent += cost;
-        const ms = stageShopMs(c, maintenanceSpeedMul(S));
-        sendToService(S, c, gameNow(), 'stage'); c.serviceUntil = gameNow() + ms; c.pendingStage = c.stage + 1; c.trip = null;
-        S.st.stageUps = (S.st.stageUps || 0) + 1; track('stageUp', 1); sfx(S, 'wrench');
-        toast(`⭐ Sal is certifying Stage ${c.pendingStage + 1}. Back in ${fmtDur(ms)}. He is wearing safety goggles on his forehead.`);
-        assign(); save(); renderSheet(); hud();
-      }
-    }
+    if (D.buy != null) buyCar(+D.buy);
+    if (D.u) buyUpgrade(D.u);
+    if (D.stage) stageCar(S.cars.find((x) => x.id === +D.stage));
     if (D.sell) {
       const c = S.cars.find((x) => x.id === +D.sell);
       if (!c || carOnSidequest(S.quests, c.id) || driverOnSidequest(S.quests, c.drv) || c.status === 'impounded' || c.status === 'totaled') return;
@@ -1612,6 +1908,14 @@ async function boot() {
   FOOD_POIS = MAP.pois.filter((p) => p.c === 'food' || p.c === 'cafe' || p.c === 'grocery');
   S = loadSave();
   migrateMapFrame(S, MAP); // R8: north-up map pack; mirror old-frame car coordinates once
+  // 0.8.0: brand-new players start with Mom's Hatchback + the phone tutorial. Existing saves are untouched.
+  const brandNew = isFreshSave(S);
+  const starter = applyStarterKit(S, gameNow(), newCar);
+  if (starter) { // Mom parked it outside the closest wing place, so the first bag is a short hop.
+    const h = MAP.nodes[MAP.hq], f = pickFoodNear(h.x, h.y), n = f ? foodNode(f) : MAP.hq;
+    starter.node = n; starter.x = MAP.nodes[n].x; starter.y = MAP.nodes[n].y;
+  }
+  ensurePhone(S, { fresh: brandNew && !!S.flow?.starter });
   if (!S.bills) S.bills = emptyBillsEvent();
   ensureShop(S);ensureReports(S,gameNow());ensureEcon(S);ensureEvents(S,gameNow());ensurePass(S,gameNow(),{onReset:(r)=>{for(const n of r.unclaimed)claimTier(S,n,gameNow(),{ratePerMin:0,grant:(rw)=>grantReward(S,rw)});}});ensureAudio(S);ensureTokens(S);ensureTurbo(S);
   lastReportSeen = S.reports?.items?.[0]?.id ?? '';
@@ -1630,6 +1934,7 @@ async function boot() {
   save(); // Persist one-time identity/lifecycle migration and selected glamour ID before UI use.
   const hq = MAP.nodes[MAP.hq];
   cam.x = hq.x; cam.y = hq.y; cam.z = 0.45;
+  if (starter) { cam.x = starter.x; cam.y = starter.y; cam.z = 0.8; }
   // Dev/QA: ?cam=x,y,z jumps the camera (e.g. to the 190/198 interchange); ?debug=1 exposes read-only state on localhost only (no-op in production).
   const qs = new URLSearchParams(location.search);
   if (qs.has('cam')) { const [x, y, z] = qs.get('cam').split(',').map(Number); if (Number.isFinite(x) && Number.isFinite(y)) { cam.x = x; cam.y = y; } if (Number.isFinite(z)) cam.z = Math.max(0.15, Math.min(2.5, z)); }

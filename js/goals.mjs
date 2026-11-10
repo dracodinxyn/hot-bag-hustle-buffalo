@@ -11,9 +11,10 @@ const G = (id, title, metric, target, reward, joke) => Object.freeze({ id, title
 
 /** Front-loaded early (fast ramp), huge-but-far late (steep). */
 export const GOALS = Object.freeze([
-  G('del1', 'First hot bag delivered', 'deliveries', 1, { cash: 300, xp: 20 }, 'The customer said “finally.” It took four minutes.'),
+  G('del1', 'First hot bag delivered', 'deliveries', 1, { cash: 300, xp: 20 }, 'The customer said “finally.” It took eleven seconds. They still said “finally.”'),
   G('hire', 'Hire your first driver', 'drivers', 1, { cash: 250, xp: 20 }, 'They have a license. Probably.'),
   G('fleet2', 'Own 2 cars', 'cars', 2, { cash: 400, xp: 25 }, 'A fleet is technically two of anything.'),
+  G('merge1', 'Merge two cars', 'carMerges', 1, { cash: 500, xp: 25 }, 'Sal welded two Hatchbacks into a Sedan. The seam whistles at 40 mph.'),
   G('del5', '5 deliveries', 'deliveries', 5, { cash: 700, xp: 30 }, 'Word on Hertel is you exist.'),
   G('del10', '10 deliveries', 'deliveries', 10, { cash: 900, xp: 30 }, 'Ten bags. Zero spills. One “incident” we do not discuss.'),
   G('fleet3', 'Own 3 cars', 'cars', 3, { cash: 1200, xp: 40 }, 'Three cars. One working horn.'),
@@ -114,6 +115,7 @@ export function goalMetric(S, metric) {
     case 'miles': return (S.st?.meters || 0) / 1609.344;
     case 'share': return S.share || 0;
     case 'bestModel': return cars.reduce((m, c) => Math.max(m, (c.m | 0)), -1);
+    case 'carMerges': return S.st?.carMerges || 0;
     case 'missions': return (S.entertain?.completed || []).length;
     default: return 0;
   }

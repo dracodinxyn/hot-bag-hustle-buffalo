@@ -34,6 +34,8 @@ export const STAGES = [
 ];
 
 export const START_CASH = 5000; // R7: two hatchbacks + two hires on minute one, a little buffer
+/** 0.8.0 car merging: each merge star adds this much trip pay (see flow.mjs). Unmerged cars have 0 stars. */
+export const MERGE_STAR_PAY = 0.25;
 export const FUEL_PER_KM = 0.17; // GAME TUNING ≈ $4.32/gal @ ~25mpg illustration
 export const MAINT_PER_TRIP = 0.85; // GAME TUNING wear
 export const TICKET_FINE = { warn: 0, ticket: 120, alley: 180 }; // GAME TUNING in $45–300 band
@@ -49,7 +51,7 @@ export function hireFee(driverCount, quality01) {
 
 /** Trip gross before driver cut / fuel / maint. */
 export function tripGross(car, stageMul, adsLevel) {
-  return MODELS[car.m][3] * stageMul * (1 + 0.12 * (car.p?.seat || 0)) * (1 + 0.1 * adsLevel);
+  return MODELS[car.m][3] * (1 + MERGE_STAR_PAY * Math.max(0, (car.ms) | 0)) * stageMul * (1 + 0.12 * (car.p?.seat || 0)) * (1 + 0.1 * adsLevel);
 }
 
 export function tripNet(car, driver, stageMul, adsLevel, tripKm, opts = {}) {

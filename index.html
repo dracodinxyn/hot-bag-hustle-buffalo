@@ -8,6 +8,7 @@
 <meta name="description" content="Run a delivery fleet on a Buffalo street map. Merge parts, hire drivers, settle disputes. Free browser game.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <title>Hot Bag Hustle</title>
 <style>
 /* ===== HOT BAG HUSTLE · R7 "716 asphalt" identity =====
@@ -163,6 +164,48 @@ select{width:100%;padding:10px;border-radius:6px;border:2px solid #000;backgroun
 @keyframes tfx{0%{opacity:0;transform:scale(1.3)}10%{opacity:1;transform:scale(1)}20%,40%{transform:translateX(-4px)}30%,50%{transform:translateX(4px)}80%{opacity:1}100%{opacity:0}}
 @keyframes spinFx{to{transform:rotate(25deg)}}@keyframes flame{to{transform:scaleY(1.15)}}
 body.turbo-on header.dash{box-shadow:0 0 18px #ff5a1f}
+
+/* ===== 0.8.0 flow: NEXT bar, quick actions, merge yard, upgrades, Boss Phone ===== */
+#nextGoal{flex:1.6;min-height:30px;font:800 12px system-ui;color:#111;background:var(--haz);border:2px solid #000;border-radius:6px;padding:4px 8px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 0 #000;cursor:pointer}
+#nextGoal.tut{background:linear-gradient(90deg,#ffc72c,#ff9a3c);animation:nudge 2.4s ease-in-out infinite}
+@keyframes nudge{0%,80%,100%{transform:none}85%{transform:translateX(-2px)}90%{transform:translateX(2px)}}
+#phoneBtn{position:relative}
+.pbadge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;border:2px solid #000;font:800 11px/14px var(--mono);padding:0 3px}
+#phoneBtn.buzz{animation:buzz .5s 2}
+@keyframes buzz{0%,100%{transform:none}20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(6deg)}}
+#quick{display:flex;gap:6px;padding:6px 8px;background:#121417;border-top:2px solid #000;z-index:5;overflow-x:auto;scrollbar-width:none}
+#quick:empty{display:none}
+#quick::-webkit-scrollbar{display:none}
+.qa{flex:1 1 0;min-width:96px;min-height:48px;border:2px solid #000;border-radius:8px;background:#2a9d4b;color:#fff;padding:4px 6px;box-shadow:0 3px 0 #000;text-align:left;display:flex;flex-direction:column;justify-content:center}
+.qa b{font:800 12px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qa span{font:11px var(--mono);opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qa.merge{background:linear-gradient(#8a4dff,#5b23c9)}.qa.hire{background:var(--blue)}.qa.upgrade{background:#b4610f}.qa.stage{background:#b8860b}.qa.slot{background:#555}
+.qa:disabled{opacity:.45;box-shadow:none}.qa:active{transform:translateY(3px);box-shadow:none}
+.card.yard{border-color:#5b23c9}
+.ygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px;margin:6px 0}
+.ytile{aspect-ratio:1;border:2px solid #000;border-radius:8px;background:#1b1e23;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;font:inherit;touch-action:none;position:relative;min-height:56px}
+.ytile b{font-size:24px;line-height:1}.ytile span{font:800 11px var(--mono)}.ytile i{font-style:normal;font-size:10px;color:var(--haz);min-height:12px}
+.ytile.sel{outline:3px solid var(--haz);background:#3a3320}.ytile.twin{outline:3px solid #a970ff;animation:glow 1s infinite alternate}.ytile.busy{opacity:.45}
+@keyframes glow{to{box-shadow:0 0 14px #a970ff}}
+.upgfx{font-size:12px;margin:4px 0;color:#e9e1cf}.card.upg.best{border-color:var(--haz)}
+#phone{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:calc(126px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 16px));z-index:60;transform:translateY(calc(100% + 160px));visibility:hidden;transition:transform .28s cubic-bezier(.2,.9,.3,1.15),visibility 0s .28s;pointer-events:none}
+#phone.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.9,.3,1.15),visibility 0s;pointer-events:auto}
+#phone .pframe{background:#0e0f12;border:3px solid #000;outline:2px solid #444;border-radius:26px;padding:10px 10px 12px;box-shadow:0 10px 30px #000c;max-height:min(62vh,520px);display:flex;flex-direction:column}
+#phone .pnotch{width:90px;height:8px;border-radius:4px;background:#222;margin:0 auto 6px}
+#phone header{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+#phone header b{flex:1;font:14px var(--stencil);letter-spacing:.05em;color:var(--haz);text-transform:uppercase}
+#phone header button{min-width:44px;min-height:36px;border:2px solid #000;border-radius:8px;background:var(--conc2);color:#fff;font:700 12px system-ui}
+#phoneBody{overflow:auto}
+.pfrom{display:flex;align-items:center;gap:6px;margin-bottom:6px}.pfrom b{font-size:13px}.pfrom .muted{font-size:11px;margin-left:auto}
+.pav{font-size:24px;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#2a2e35;border:2px solid #000}
+.bubble{background:#2b6cff;color:#fff;border-radius:16px 16px 16px 4px;padding:9px 12px;font:14px/1.35 system-ui;margin-bottom:8px}
+.pmsg.urgent .bubble{background:var(--red)}
+.pacts{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.pacts .btn.g{flex:1 1 100%;font-size:15px;margin-right:0}
+.pmore{margin-top:6px;width:100%;min-height:36px;background:none;border:1px dashed #555;border-radius:8px;color:var(--haz);font:700 12px system-ui}
+.pinbox{display:flex;flex-direction:column;gap:6px}
+.pthread{text-align:left;background:#1b1e23;border:2px solid #000;border-radius:10px;padding:7px 9px;color:#fff;min-height:44px}
+.pthread.urgent{border-color:var(--red)}.pthread b{display:block;font-size:12px}.pthread span{display:block;font-size:12px;color:#cfc8b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pold{font-size:12px;border-bottom:1px dashed #333;padding:5px 2px;color:#cfc8b8}.pold b{color:#fff}
+@media (prefers-reduced-motion:reduce){#phone{transition:none}#phoneBtn.buzz,#nextGoal.tut,.ytile.twin{animation:none}}
 @media (prefers-reduced-motion:reduce){.bagel,.snow,#turboFx::before,#turboFx i,.tick.turbo{animation:none}}
 </style>
 </head>
@@ -172,7 +215,7 @@ body.turbo-on header.dash{box-shadow:0 0 18px #ff5a1f}
   <div class="snow"></div>
   <div class="big">🛍️🚗💨</div>
   <h1>Hot Bag<br>Hustle<small>716 · est. today</small></h1>
-  <p class="tag">Run a delivery fleet on real Buffalo streets. Hire questionable drivers. Survive Sal’s mechanic shop. Buy out your rival.</p>
+  <p class="tag">Run a delivery fleet on real Buffalo streets. Hire questionable drivers. Merge twin cars into better ones. Survive Sal’s mechanic shop. Buy out your rival.</p>
   <button class="btn g" id="play" style="font-size:20px;padding:14px 30px;font-family:var(--stencil);letter-spacing:.08em">▶ CLOCK IN</button>
   <div class="row" style="justify-content:center"><button class="btn" id="how">How to play</button><button class="btn" id="notes" style="background:var(--sauce)">📜 Patch notes</button></div>
   <div id="buildLabel"></div>
@@ -183,9 +226,10 @@ body.turbo-on header.dash{box-shadow:0 0 18px #ff5a1f}
     <div class="register"><div class="cash" id="cash">$0</div><div class="sub" id="rate"></div></div>
     <div class="who"><div class="stars" id="stars"></div><div id="ptitle">Unlicensed Hustler</div></div>
     <button class="iconbtn" id="tokenChip" type="button" aria-label="Hot Token shop">🔥 <span id="tokenAmt">0</span></button>
+    <button class="iconbtn" id="phoneBtn" type="button" aria-label="Boss Phone: texts and alerts" aria-haspopup="dialog" aria-controls="phone" aria-expanded="false">📱<span id="phoneBadge" class="pbadge" hidden></span></button>
     <button class="iconbtn" id="muteBtn" type="button" aria-label="Toggle sound">🔊</button>
   </div>
-  <div class="hr2"><button id="passMini" type="button" aria-label="Open Bagel Pass"><span id="passMiniTxt">🥯 T0</span></button><div id="nextGoal"></div></div>
+  <div class="hr2"><button id="passMini" type="button" aria-label="Open Bagel Pass"><span id="passMiniTxt">🥯 T0</span></button><button type="button" id="nextGoal" aria-label="Next step — tap to do it"></button></div>
   <div id="eventTicker" role="status" aria-live="polite"></div>
   <div id="billsEvent" class="sub" style="font-size:10px;margin-top:3px" role="status">Bills live status unavailable · normal gameplay</div>
   <div class="share" id="sharebar"><i id="sharefill"></i><span id="sharetxt">You 0%</span><em id="rivaltxt"></em></div>
@@ -210,8 +254,15 @@ body.turbo-on header.dash{box-shadow:0 0 18px #ff5a1f}
     <div id="sbody"></div>
   </div>
 </div>
+<div id="quick" role="toolbar" aria-label="Quick actions"></div>
 <nav id="nav"></nav>
 </div>
+<section id="phone" role="dialog" aria-modal="false" aria-labelledby="phoneTitle" aria-hidden="true">
+  <div class="pframe"><div class="pnotch"></div>
+    <header><b id="phoneTitle">📱 Boss Phone</b><button type="button" data-pinbox="1" aria-label="All texts">Inbox</button><button type="button" data-pclose="1" aria-label="Close phone (Escape)">✕</button></header>
+    <div id="phoneBody" aria-live="polite" aria-atomic="true"></div>
+  </div>
+</section>
 <div id="turboFx" aria-hidden="true"><b>TURBO</b><i></i></div>
 <div class="toast" id="toast" hidden></div>
 <script type="module">
@@ -231,7 +282,9 @@ function modal(html) {
 document.getElementById('play').onclick = () => { title.hidden = true; app.hidden = false; title.style.display = 'none'; };
 document.getElementById('notes').onclick = () => modal(PATCH_NOTES_HTML);
 document.getElementById('how').onclick = () => modal(`<h2>How to play</h2><p><b>Time:</b> driving runs at <b>2×</b> real time — one real minute is two minutes of driving. Shifts, rush hours, Bills windows, sidequests and boosts stay on the real New York clock. Pay per trip doesn’t double; trips just finish sooner.</p>
-<p>🚗 Buy cars, pave lot spots, hire drivers. Later cars are pricey, need shop grades, and may take hours to “arrive from Sal’s cousin.”</p>
+<p>📱 <b>Your phone tells you what to do next</b> — one button per text. The 👉 NEXT bar up top and the quick buttons above the menu do the next move in one tap.</p>
+<p>🔀 <b>Merge:</b> two identical cars (same model + stage) → Sal welds them into the next model with a ★ (+25% pay per star). Garage → Merge yard: tap a car then its twin, or drag one onto the other.</p>
+<p>🚗 Buy cars, pave lot spots, hire drivers (🟢 = on shift now). Later cars are pricey, need shop grades, and may take hours to “arrive from Sal’s cousin.”</p>
 <p>🧩 Sidequests (real wait time), junkyard crates and booster packs give parts. Stage N needs every part at level N, plus Sal’s certification fee and real shop time.</p>
 <p>🚦 Traffic is real cars on the road: bumper-to-bumper in jams, sparse when clear. Signals cycle on the wall clock — your fleet stops at reds too, and ETAs include it.</p>
 <p>🥯 Bagel Pass: free seasonal tiers. XP from daily/weekly tasks, clock-ins and goals. 🔥 Hot Tokens open booster packs (odds shown) or buy Turbo boosters (×5/×10/×25 driving speed; highest one wins).</p>
