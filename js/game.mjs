@@ -1,0 +1,1660 @@
+/**
+ * Hot Bag Hustle — Buffalo OSM build (MVP)
+ * Map data © OpenStreetMap contributors, ODbL.
+ */
+import { MODELS, STAGES, START_CASH, hireFee, tripNet, TICKET_FINE, IMPOUND_FEE, TOTALED_SALVAGE_FRAC } from './economy.mjs';
+import { loadSave, writeSave, freshSave } from './save.mjs';
+import { accountOfflineStash, collectStash, stashFull, STASH_CAP_MS } from './offline-stash.mjs';
+import { buildAdjacency, astar, edgeCongestion, nearestNode, THREE_BLOCKS_M } from './graph.mjs';
+import { buildEdgeGrid, buildPoiGrid, edgesInAABB, poisInAABB, ambientCandidateEdges, inDiskUnion, AMBIENT_R, AMBIENT_CAP, pathwayTrafficEdgeIds } from './spatial.mjs';
+import { drawPoi, faceFor } from './sprites.mjs';
+import { reducePolice, policeSideEffects, mulberry32, emptyPoliceState } from './police-quest.mjs';
+import {
+  emptyQuestState, assignWallclockQuest, tickWallclockQuest,
+  canAssignQuestGame, carOnSidequest, driverOnSidequest, claimWallclockQuest,
+} from './quests-wallclock.mjs';
+import { fitCity, sizeGpsCanvas, drawCityRoads, drawTrafficOverlay } from './gps.mjs';
+import { selectPart, selectionCurrent, canInstallPart, mergeSelectedPart, installSelectedPart, discardSelectedPart } from './parts.mjs';
+import { emptyBillsEvent, billsActive, foodProfitMultiplier, observeBillsPage, readBillsPage, BILLS_POLL_MS, BILLS_SOURCE_URL } from './bills-event.mjs';
+import { roadLimit, roadSpeed, rushFactor, HOUR } from './clock-road.mjs';
+import { openDashcam } from './dashcam-view.mjs';
+import { syncConversation, conversationTip, completeConversation } from './ride-conversation.mjs';
+import { CHARACTERS, getCharacter, escapeXml } from './characters.mjs';
+import { ensurePeople, personName, portraitForPerson, availablePeople, activeCustomerIds, hiredPeople, ensureRuntime, initDriverLife, driverActivity, workEligibility, fatigueRisk, advanceRealWorld, settleTrip, reconcileCustomers, addComplaint, addCompliment } from './real-runtime.mjs';
+import { gpsVoiceLine, weatherFlavor, radioChatter, noveltyTag, DEREHW_GAG } from './comedy.mjs';
+import { ensureShop, unlockShopGrade, buyPassive, canUnlockShopGrade, canBuyPassive, nextGradeDef, SHOP_GRADES, PASSIVES, PASSIVE_MAX, renderShopSvg, maintenanceSpeedMul, durabilityMul, maintCostFactor, incidentChanceFactor, applyTripWear, sendToService, tickService, serviceDurationMs } from './mechanic-shop.mjs';
+import { unreadReportCount, markReportsRead, ensureReports } from './reports.mjs';
+import { AI_DRIVER_ID, isAiDriver, beepPattern } from './ai-driver.mjs';
+import { carCostFor, modelUnlocked, MODEL_UNLOCK_GRADE, MODEL_DELIVERY_MS, DEALER_EXCUSES, garageSlots, slotCost, MAX_SLOTS, stageCertCost, stageShopMs, stagePartsReady, UPGRADES, upgradeCost, crateCost, carAssetValue } from './progression.mjs';
+import { createAmbient, stepAmbient, ambientPose, carGrade, viewBox, VIEW_MARGIN_M, AMB_SCALE } from './ambient-traffic.mjs';
+import { buildRoadDecor, drawRoads, drawShields, drawSpeedSigns } from './road-render.mjs';
+import { laneOffset, lanesFor, rightNormal, rank } from './roads.mjs';
+import { fleetCrashPlan, fleetCrashReport } from './collisions.mjs';
+import { migrateMapFrame } from './map-frame.mjs';
+import { loadMapPack } from './map-load.mjs';
+import { buildSignals, signalState, edgeAxis, proceedAt } from './signals.mjs';
+import { drawCarSprite, PLAYER_KINDS, carDims } from './car-sprites.mjs';
+import { speedScaleAt, BASE_SPEED_SCALE, TURBOS, TURBO_TOKEN_PRICE, TURBO_REACTIONS, ensureTurbo, grantTurbo, activateTurbo, activeTurbo, pruneTurbos, turboMultAt } from './turbo.mjs';
+import { ensureTokens, earnTokens, openPack, applyPackReward, PACKS, TOKEN_EARN, buyTurboWithTokens } from './hot-tokens.mjs';
+import { TOKEN_PURCHASES_ENABLED, requestServerVerifiedPurchase } from './token-store-config.mjs';
+import { ensureEcon, checkGoals, grantReward, activeBoostMul, activeBoostWaitMul, activateBoost, equipCosmetic, paintColor, playerTitle, BOOSTS, COSMETICS } from './goals.mjs';
+import { ensureEvents, tickEvents, eventPayMul, activeEvent } from './random-events.mjs';
+import { ensurePass, trackPass, addPassXp, claimTask, checkIn, claimTier, claimBonusSchmear, passSummary, dayKey, currentTasks } from './bagel-pass.mjs';
+import { recordIncome, currentRatePerMin, liveRatePerMin, leaderboardStats, computeStats } from './stats.mjs';
+import { play as sfx, playTones, ensureAudio, toggleMute, isMuted } from './sfx.mjs';
+import { renderPassHtml, renderStatsHtml, renderEventTicker, nextGoalLine, renderTokenShopHtml } from './hustle-ui.mjs';
+
+const $ = (id) => document.getElementById(id);
+const PT = { eng: ['⚙️', 'Engine', 'Speed'], tir: ['🛞', 'Tires & Brakes', 'Safety'], bod: ['🛡️', 'Body', 'Reliability'], seat: ['💺', 'Seats', 'Earnings'] };
+const PTK = Object.keys(PT), PMAX = 5;
+const NAMES = ['Ava','Marco','Dee','Tyrell','Priya','Sam','Jules','Kenji','Rosa','Bo','Lena','Omar','Zoe','Hank','Mia','Rex','Ivy','Theo','Nia','Gus'];
+const FACES = ['🧑','👩','👨','🧔','👱','👩‍🦱','👨‍🦰','🧑‍🦲','👵','🧓'];
+const RIVAL = 'Speedy Spoon Co.';
+const UPG = UPGRADES; // R7 steep curve lives in progression.mjs
+
+let worldAt = null, worldOffline = false, worldAdvancing=false, worldNeedsSave=false, worldAssignPending=false;
+function gameNow() { if(Number.isFinite(worldAt))return worldAt;const n=Date.now(),high=S?.runtime?.at||0;return Number.isFinite(n)&&n>=0?n:high; }
+let MAP, ADJ, EDGE_GRID, POI_GRID, FOOD_POIS, S;
+let cam = { x: 0, y: 0, z: 0.45 };
+let VW = 0, VH = 0, DPR = 1;
+let tab = 'parts', running = false, last = 0, floats = [];
+let AMB = createAmbient(); // R7 viewport-scoped moving traffic cars
+let SIGNALS = null, ROAD_DECOR = null;
+let gpsExpanded = false, followId = null;
+let pathCache = new Map(); // key -> path
+let congestionSeed = 7;
+let policeCooldownUntil = 0;
+let billsTrafficClear = false, billsRefreshBusy = false, nextBillsPollAt = 0;
+let selectedPart = null, partSelectionToken = 0;
+let questBoard = []; // available quest templates
+
+const cv = () => $('cv');
+const cx = () => cv().getContext('2d');
+const mm = () => (gpsExpanded && $('mmBig') ? $('mmBig') : $('mm'));
+const mx = () => mm()?.getContext('2d');
+
+function fmt(n) {
+  n = Math.floor(n);
+  if (n < 1000) return '$' + n;
+  const u = ['K', 'M', 'B'];
+  let i = -1;
+  while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
+  return '$' + (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.round(n)) + u[i];
+}
+function toast(msg) {
+  const t = $('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => (t.hidden = true), 2800);
+}
+function beep(f) { playTones(S, [f]); }
+function maybeAiBeeps(now) {
+  const hasAi = (S.drivers || []).some((d) => isAiDriver(d.personId) && driverActivity(d, now).canWork);
+  if (!hasAi) return;
+  const bucket = Math.floor(now / 4000);
+  if (maybeAiBeeps._b === bucket) return;
+  maybeAiBeeps._b = bucket;
+  // Only beep now and then (every ~20s) so the robot is funny, not a smoke alarm.
+  if (bucket % 5 !== 0) return;
+  const { tones } = beepPattern(now);
+  playTones(S, tones);
+}
+
+function save() { if(worldAdvancing){worldNeedsSave=true;return;}writeSave(S); }
+function personFace(d,size=44) { return d?.personId ? portraitForPerson(S,d.personId,{size,state:{tired:Math.min(1,(d.life?.fatigueMs||0)/(48*HOUR))}}) : faceFor(d||{}); }
+function driverStatus(d) {
+ const now=gameNow(),a=driverActivity(d,now,{reserved:driverOnSidequest(S.quests,d.id)});
+ const q=Object.values(S.quests.quests||{}).find(q=>String(q.driverId)===String(d.id)&&q.assignedAt<=now&&q.endsAt>now);
+ const next=q?.endsAt??a.nextAt,time=Number.isFinite(next)?new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}).format(next):'—';
+ const hh=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+ const shift=d.schedule?` · shift ${hh(d.schedule.startMin)}–${hh(d.schedule.endMin)} NY`:'';
+ return `${d.personId===S.people?.derehwId?DEREHW_GAG+' · ':''}${isAiDriver(d.personId)?'AUTONOMOUS AI · 24/7 · ':''}${d.lostAtSea?'am lost · ':''}${a.state} · awake ${((d.life?.awakeMs||0)/HOUR).toFixed(1)}h · next ${time} NY${shift}`;
+}
+
+function drv(id) { return S.drivers.find((d) => d.id === id); }
+function carLabel(c) { return (MODELS[c.m]?.[0] || 'Car') + ' · ' + noveltyTag(c.id); }
+function upCost(k) { return upgradeCost(k, S.up[k] || 0); }
+function carCost(i) { return carCostFor(S, i); }
+function maxed(c) { return PTK.every((k) => (c.p[k] || 0) >= PMAX); }
+/** R7: progressive parts gate (Stage N needs every part at level N) + cash certification + real shop time. */
+function stageReady(c) { return !!c && c.status === 'ok' && !c.disabled && !carOnSidequest(S.quests, c.id) && !driverOnSidequest(S.quests, c.drv) && c.stage < STAGES.length - 1 && stagePartsReady(c); }
+function liveCars() { return S.cars.filter((c) => c.status !== 'totaled'); }
+function rateNow() { return currentRatePerMin(S, gameNow(), { isWorking: isCarEarning }); }
+function passXp(xp) {
+  const r = addPassXp(S, xp, gameNow());
+  if (r.after > r.before) { sfx(S, 'tierUp'); toast(`🥯 Bagel Pass tier ${r.after}! Claim it in the Pass tab.`); }
+  return r;
+}
+function track(counter, amount = 1) { trackPass(S, counter, amount, gameNow()); }
+/** Single function for later login/leaderboard hookup (no networking here). */
+export function getLeaderboardStats() { return leaderboardStats(S, gameNow(), { isWorking: isCarEarning }); }
+globalThis.HBH = Object.assign(globalThis.HBH || {}, { getLeaderboardStats, getStats: () => computeStats(S, gameNow(), { isWorking: isCarEarning }) });
+
+function nodeXY(i) { return MAP.nodes[i]; }
+function placeCarAtHQ(c) {
+  const n = MAP.hq;
+  const p = nodeXY(n);
+  c.node = n; c.x = p.x; c.y = p.y; c.ang = 0; c.wp = []; c.path = null; c.edgePath = null;
+}
+function ensureCarPos(c) {
+  if (c.x == null || c.y == null || !Number.isFinite(c.x)) placeCarAtHQ(c);
+  if (c.node == null) c.node = nearestNode(MAP, c.x, c.y);
+}
+
+function isCarEarning(c) {
+  return workEligibility(S,c,gameNow());
+}
+function congAt(ei) {
+  const now=gameNow();if(billsActive(S.bills,now))return 0;
+  const level=edgeCongestion(ei,congestionSeed,Math.floor(now/60000)*60,S.share/200);
+  return rushFactor(now)<.8&&ei%3===0?Math.min(2,level+1):level;
+}
+
+function routeTo(c, targetNode, opts = {}) {
+  ensureCarPos(c);
+  const previous=c.node??nearestNode(MAP,c.x,c.y),next=c.path?.[(c.pathI||0)+1];
+  const prefix=Number.isInteger(next)&&Math.hypot(c.x-MAP.nodes[previous].x,c.y-MAP.nodes[previous].y)>.01&&Number.isInteger(c.edgePath?.[c.pathI||0])?{from:previous,next,edge:c.edgePath[c.pathI||0]}:null;
+  const from=prefix?prefix.next:previous;
+  const key = `${from}>${targetNode}|${Math.floor(S.st.play / 45)}|${opts.preferAlleys ? 1 : 0}`;
+  let res = pathCache.get(key);
+  if (!res) {
+    res = astar(MAP, ADJ, from, targetNode, {
+      congestionAt: congAt,
+      preferAlleys: !!opts.preferAlleys,
+      avoidAlleys: !!opts.avoidAlleys,
+      maxExpanded: 5000,
+    });
+    if (pathCache.size > 256) pathCache.clear();
+    if (res) pathCache.set(key, res);
+  }
+  if (!res) {
+    // R7: one wider search before giving up (long cross-town hauls blow the 5k budget).
+    res = astar(MAP, ADJ, from, targetNode, { congestionAt: congAt, preferAlleys: !!opts.preferAlleys, avoidAlleys: !!opts.avoidAlleys, maxExpanded: 40000 });
+    if (res) pathCache.set(key, res);
+  }
+  if (!res) {
+    // unreachable — park. R7: a car that keeps failing is stuck in a dead end; tow it home
+    // (before this, a stuck car sat idle forever, including through offline catch-up).
+    c.routeFails = (c.routeFails || 0) + 1;
+    if (c.routeFails >= 2 && c.node !== MAP.hq) {
+      placeCarAtHQ(c); c.pathI = 0; c.routeFails = 0;
+      addLog(`🛻 ${carLabel(c)} found a dead end that wasn't on any map. Sal towed it back to HQ for a "small fee" (free, he forgot to charge).`);
+    }
+    c.st = 'idle'; c.wp = []; return false;
+  }
+  c.routeFails = 0;
+  const actual=prefix?{path:[prefix.from,...res.path],edges:[prefix.edge,...res.edges]}:res;
+  c.path = actual.path;
+  c.edgePath = actual.edges;
+  c.pathI = 0;
+  c.wp = actual.path.slice(1).map((ni) => {
+    const p = nodeXY(ni);
+    return [p.x, p.y, ni];
+  });
+  c.node = prefix?prefix.from:from;
+  return true;
+}
+
+function remainingRouteMeters(c) {let x=c.x,y=c.y,total=0;for(const [tx,ty] of c.wp||[]){total+=Math.hypot(tx-x,ty-y);x=tx;y=ty;}return total;}
+
+/**
+ * Real seconds until the trip completes. Walks the remaining route in WALL time:
+ * driving sim-seconds ÷ driving scale (2× base × turbo), plus deterministic red-light
+ * holds at signalised nodes using the same wall-clock cycle the cars obey.
+ */
+function tripETA(c,at=gameNow()) {
+ if(!c.trip||c.trip.settled)return 0;
+ const scale=speedScaleAt(S,at),d=drv(c.drv);
+ const desiredSpeed=MODELS[c.m][2]*(1+.1*(c.p.eng||0))*(d?.spd||1)*(.75+(d?.morale||80)/400);
+ const bills=billsActive(S.bills,at);
+ let t=at+((c.st==='wait'||c.st==='dropWait')?Math.max(0,c.wait||0):0)/scale*1000;
+ if(c.redUntil>t)t=c.redUntil;
+ const leg=(edges,path,x0,y0,pts)=>{let x=x0,y=y0;for(let i=0;i<pts.length;i++){const [tx,ty,ni]=pts[i],ei=edges[i],edge=MAP.edges[ei];const direction=edge&&path[i]===edge.b?'backward':'forward';const speed=roadSpeed(roadLimit(edge?.ms,direction),t,{desiredMps:desiredSpeed,congestion:congAt(ei??0)/2,bills});t+=Math.hypot(tx-x,ty-y)/speed/scale*1000;x=tx;y=ty;if(i<pts.length-1&&SIGNALS&&Number.isInteger(ei))t=signalGo(ni,ei,t);}};
+ const pi=c.pathI||0;
+ leg((c.edgePath||[]).slice(pi),(c.path||[]).slice(pi),c.x,c.y,c.wp||[]);
+ if(c.st==='toPick'||c.st==='wait'){
+  const future=astar(MAP,ADJ,c.pickNode,c.dropNode,{congestionAt:congAt,maxExpanded:5000});
+  if(future){const n0=MAP.nodes[c.pickNode];if(c.st==='toPick')t+=20*Math.pow(.88,S.up.load)*activeBoostWaitMul(S,at)/scale*1000;leg(future.edges,future.path,n0.x,n0.y,future.path.slice(1).map(ni=>[MAP.nodes[ni].x,MAP.nodes[ni].y,ni]));}
+ }
+ if(c.st!=='dropWait')t+=10*activeBoostWaitMul(S,at)/scale*1000;
+ return (t-at)/1000;
+}
+
+const FOOD_NODE = new Map();
+function foodNode(food) {
+  const k = food.x + ',' + food.y;
+  let n = FOOD_NODE.get(k);
+  if (n == null) { n = nearestNode(MAP, food.x, food.y); FOOD_NODE.set(k, n); }
+  return n;
+}
+/** Wall time a fleet car may leave signal `ni`. Turbo = "green wave": the red hold shrinks by the
+ *  turbo multiplier so ×25 really feels like ×25 (ambient traffic still obeys the full cycle). */
+function signalGo(ni, ei, at) {
+  const go = proceedAt(SIGNALS, MAP, ni, ei, at);
+  if (!(go > at)) return at;
+  return at + (go - at) / turboMultAt(S, at);
+}
+function pickFoodNear(x, y) {
+  let best = null, bd = Infinity;
+  for (const p of FOOD_POIS) {
+    const d = Math.hypot(p.x - x, p.y - y);
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+function randomDropNode(nearX, nearY) {
+  // generic road node near area — not a real home address
+  let best = MAP.hq, bd = Infinity;
+  const samples = 40;
+  for (let i = 0; i < samples; i++) {
+    const ni = (Math.random() * MAP.nodes.length) | 0;
+    const n = MAP.nodes[ni];
+    const d = Math.hypot(n.x - nearX, n.y - nearY);
+    if (d > 80 && d < 1200 && d < bd) { bd = d; best = ni; }
+  }
+  return best;
+}
+
+function plan(c) {
+  if (!isCarEarning(c)) return;
+  ensureRuntime(S,gameNow());
+  const customers=availablePeople(S).filter(p=>!activeCustomerIds(S).has(p.id));
+  if(!customers.length){c.st='idle';c.wp=[];c.trip=null;return;}
+  const customer=customers[(S.runtime.seq+Number(c.id))%customers.length];
+  ensureCarPos(c);
+  const food = pickFoodNear(c.x, c.y);
+  if (c.stage >= 1) {
+    c.pickNode = randomDropNode(c.x, c.y);
+    c.dropNode = randomDropNode(MAP.nodes[c.pickNode].x, MAP.nodes[c.pickNode].y);
+  } else {
+    if (!food) { c.st = 'idle'; return; }
+    c.pickNode = foodNode(food); // R7 perf: memoized (was a 63k-node scan per trip)
+    c.dropNode = randomDropNode(food.x, food.y);
+  }
+  c.st = 'toPick'; c.carry = false; c.tripKm = 0;
+  c.trip={id:'rt'+(++S.runtime.seq)+'-'+c.id,driverId:c.drv,customerId:customer.id,kind:c.stage>=1?'passenger':'food',startedAt:gameNow(),phase:'toPick',settled:false,distanceM:0,expectedAt:gameNow()+30*60000};
+  const preferAlleys = S.up.load >= 3; // mild preference unlock later — drivers with high risk prefer alleys more in move
+  routeTo(c, c.pickNode, { preferAlleys: (drv(c.drv)?.risk || 0) > 0.55 });
+  c.trip.etaSeconds=tripETA(c);c.trip.expectedAt=gameNow()+(c.trip.etaSeconds*1.5+300)*1000;
+}
+
+function newCar(m) {
+  const c = {
+    id: S.nid++, m, stage: 0, p: { eng: 0, tir: 0, bod: 0, seat: 0 }, drv: null,
+    st: 'idle', wait: 0, carry: false, ang: 0, trips: 0, status: 'ok', disabled: false,
+    impoundUntil: 0, wp: [], path: null, wear: 0,
+  };
+  placeCarAtHQ(c);
+  return c;
+}
+function newApp(personId=null) {
+  ensurePeople(S);
+  const excluded=new Set(S.apps.map(a=>a.personId));
+  const p=personId?getCharacter(personId):availablePeople(S,{applicants:true}).find(p=>!excluded.has(p.id));
+  if(!p)return null;
+  const q=S.up.hire*.07,risk=Math.max(.02,Math.min(.9,p.gameplay.riskTolerance*.8-q));
+  const r=Math.min(1,p.gameplay.reliability+q),cust=Math.min(5,2.6+(1-p.gameplay.customerComplaintProne)*2+q*4);
+  const spd=Math.min(1.5,.85+(p.seed%350)/1000+q),good=(r+cust/5+spd/1.5+(1-risk))/4;
+  const a={id:S.nid++,personId:p.id,name:personName(S,p.id),face:'🧑',spd,rel:r,cust,risk,cut:Math.round(18+good*22),fee:hireFee(S.drivers.length,good),morale:80,inc:0};
+  initDriverLife(a,gameNow());return a;
+}
+function rollApps(next=false) {
+  ensurePeople(S);const candidates=availablePeople(S,{applicants:true});
+  const pages=Math.max(1,Math.ceil(candidates.length/6));S.hirePage=((S.hirePage||0)+(next?1:0))%pages;
+  let slice=candidates.slice(S.hirePage*6,S.hirePage*6+6);
+  if((S.hirePage||0)===0&&candidates.some(p=>p.id===AI_DRIVER_ID)&&!slice.some(p=>p.id===AI_DRIVER_ID)){
+    slice=[candidates.find(p=>p.id===AI_DRIVER_ID),...slice.filter(p=>p.id!==AI_DRIVER_ID)].slice(0,6);
+  }
+  S.apps=[];for(const p of slice){const a=newApp(p.id);if(a)S.apps.push(a);}
+  S.appsAt=gameNow()+90000;
+}
+
+function assign() {
+  const servicingDrivers=new Set((S.cars||[]).filter(c=>c.status==='servicing'||c.status==='impounded').map(c=>c.drv).filter(Boolean));
+  const cs = [...S.cars].filter((c) => c.status === 'ok' && !c.disabled && !carOnSidequest(S.quests, c.id) && !driverOnSidequest(S.quests, c.drv)).sort((a, b) => (b.m * 10 + b.stage) - (a.m * 10 + a.stage));
+  const ds = [...S.drivers].filter((d) => !driverOnSidequest(S.quests, d.id) && !servicingDrivers.has(d.id)).sort((a, b) => drvStars(b) - drvStars(a));
+  cs.forEach((c, k) => {
+    const nd = ds[k]?.id ?? null;
+    if (c.drv !== nd) {
+      c.drv = nd; c.assignedAt=gameNow();c.trip=null; c.wp=[]; c.st='idle'; c.carry=false;
+      if (!nd) { c.st = 'idle'; c.wp = []; }
+      else if (c.st === 'idle') plan(c);
+    }
+  });
+}
+function drvStars(d) {
+  return Math.max(1, Math.min(5, Math.round((d.rel * 5 + d.cust + (1 - d.risk) * 5) / 3 - d.inc * 0.3)));
+}
+
+function moveCar(c, dt, startAt=gameNow(), {offline=false}={}) {
+  if(!Number.isFinite(dt)||dt<=0||!isCarEarning(c))return;
+  const prevAt=worldAt,prevOffline=worldOffline;worldAt=startAt;worldOffline=offline;
+  try {
+    // R7: driving runs at speedScale sim-seconds per real second (2× base × highest turbo).
+    // The runtime splits segments at turbo start/end, so the scale is constant here.
+    const scale=speedScaleAt(S,startAt);
+    let left=dt*scale,iterations=0;const maxIter=Math.ceil(2048*Math.max(1,scale/2));
+    while(left>1e-9&&iterations++<maxIter&&isCarEarning(c)){
+      if(c.st==='quest')break;
+      // R7: holding at a red signal (wall-clock cycle, persisted on the car → offline-exact).
+      if(c.redUntil>worldAt+1e-6){const need=(c.redUntil-worldAt)/1000*scale;if(left>=need){left-=need;worldAt=c.redUntil;c.redUntil=0;continue;}worldAt+=left*1000/scale;left=0;break;}
+      if(c.st==='idle'||!c.trip||c.trip.settled||c.trip.driverId!==c.drv){plan(c);if(!c.trip||c.st==='idle')break;}
+      if(c.st==='wait'||c.st==='dropWait'){
+        const consumed=Math.min(left,Math.max(0,c.wait||0));c.wait=Math.max(0,(c.wait||0)-consumed);left-=consumed;worldAt+=consumed*1000/scale;
+        if(c.wait>1e-9)break;
+        if(c.st==='wait'){c.st='toDrop';c.carry=true;c.trip.phase='toDrop';routeTo(c,c.dropNode,{preferAlleys:(drv(c.drv)?.risk||0)>.6});}
+        else{if(!recordHandoff(c,worldAt,{workedUntilBoundary:consumed>0}))break;if(!deliver(c))break;plan(c);}
+        continue;
+      }
+      if(!c.wp?.length){
+        if(c.st==='toPick'){c.st='wait';c.trip.phase='pickup';c.wait=20*Math.pow(.88,S.up.load)*activeBoostWaitMul(S,worldAt);}
+        else if(c.st==='toDrop'){c.st='dropWait';c.trip.phase='dropoff';c.wait=10*activeBoostWaitMul(S,worldAt);}
+        else break;
+        continue;
+      }
+      if(c.st==='toDrop'&&!Number.isFinite(c.trip.rideTotalM)){c.trip.rideTotalM=remainingRouteMeters(c);c.trip.rideDistanceM=0;}
+      const d=drv(c.drv),ei=c.edgePath?.[c.pathI],edge=MAP.edges[ei];
+      const direction=edge&&c.path?.[c.pathI]===edge.b?'backward':'forward';
+      const limit=roadLimit(edge?.ms,direction);
+      const desired=MODELS[c.m][2]*(1+.1*(c.p.eng||0))*(d?.spd||1)*(.75+(d?.morale||80)/400);
+      const speed=roadSpeed(limit,worldAt,{desiredMps:desired,congestion:congAt(ei??0)/2,bills:billsActive(S.bills,worldAt)});
+      c.travel={speedMps:speed,limitMps:limit.mps,limitSource:limit.source,edgeId:ei??null};
+      const [tx,ty,ni]=c.wp[0],dx=tx-c.x,dy=ty-c.y,L=Math.hypot(dx,dy);
+      if(!Number.isFinite(L)){c.st='idle';c.wp=[];c.trip=null;break;}
+      if(L<.001){c.x=tx;c.y=ty;c.node=ni;c.wp.shift();c.pathI=(c.pathI||0)+1;continue;}
+      const used=Math.min(left,L/speed),distance=speed*used;c.ang=Math.atan2(dy,dx);
+      c.x+=dx/L*distance;c.y+=dy/L*distance;c.tripKm=(c.tripKm||0)+distance/1000;c.trip.distanceM+=distance;
+      fleetCrashCheck(c);
+      if(c.st==='toDrop'){c.trip.rideDistanceM=(c.trip.rideDistanceM||0)+distance;c.trip.progress=c.trip.rideTotalM>0?Math.min(1,c.trip.rideDistanceM/c.trip.rideTotalM):1;}
+      left-=used;worldAt+=used*1000/scale;
+      if(distance>=L-1e-7){c.x=tx;c.y=ty;c.node=ni;c.wp.shift();c.pathI=(c.pathI||0)+1;
+        if(c.wp.length&&SIGNALS&&Number.isInteger(ei)){const go=signalGo(ni,ei,worldAt);if(go>worldAt)c.redUntil=go;}}
+      c.trip.remainingEdgeM=Math.max(0,L-distance);c.trip.updatedAt=worldAt;syncConversation(S,c,worldAt);
+      // Exposure checkpoints persist across frames/reload; no frame-rate-dependent rolls.
+      if((c.trip.distanceM-(c.trip.policeCheckedM||0))>=1200){c.trip.policeCheckedM=c.trip.distanceM;if(edge?.al)maybePolice(c,true,1);}
+      if(!isCarEarning(c))break;
+    }
+  } finally {worldAt=prevAt;worldOffline=prevOffline;}
+}
+
+// Fulfillment is distinct from payment. A wait finishing exactly at a shift/sleep
+// boundary has completed its real work, even if the current off-duty gate defers pay.
+function recordHandoff(c,at,{workedUntilBoundary=false}={}) {
+  const t=c.trip,d=drv(c.drv);
+  if(!t||t.settled||!d||t.driverId!==d.id||c.st!=='dropWait'||c.wait>1e-9||c.wp?.length||!c.carry)return false;
+  if(t.handoff)return t.handoff.tripId===t.id&&t.handoff.driverId===d.id&&t.handoff.carId===c.id;
+  if(!Number.isFinite(at)||at<0)return false;
+  // Only a just-consumed eligible work interval may witness its closing boundary.
+  const eligibleAt=workedUntilBoundary?Math.max(t.startedAt||0,at-.001):at;
+  if(!workEligibility(S,c,eligibleAt))return false;
+  const baseProfit=tripNet(c,d,STAGES[c.stage].m,S.up.ads,c.tripKm||2,{maintCostFactor:maintCostFactor(S)});
+  const multiplier=foodProfitMultiplier(c,billsActive(S.bills,at));
+  const entertainmentTip=conversationTip(S,c,baseProfit,eligibleAt);
+  // R7: boost + monthly random event pay multipliers apply at the actual handoff time only.
+  const boostMul=activeBoostMul(S,at),eventMul=eventPayMul(S,at);
+  const amount=baseProfit*multiplier*boostMul*eventMul+entertainmentTip;if(!Number.isFinite(amount)||amount<0)return false;
+  const elapsed=Math.max(0,at-(d.life?.at??at));
+  const atHandoff={...d,life:d.life?{...d.life,awakeMs:d.life.awakeMs+elapsed,fatigueMs:Math.min(96*HOUR,d.life.fatigueMs+elapsed)}:undefined};
+  t.fulfilledAt=at;t.handoff={tripId:t.id,driverId:d.id,carId:c.id,at,baseProfit,multiplier,boostMul,eventMul,amount,entertainmentTip,offline:worldOffline,incidentRisk:fatigueRisk(atHandoff,c)*incidentChanceFactor(S)};
+  return true;
+}
+
+function deliver(c) {
+  if (!isCarEarning(c)||!c.trip||c.trip.settled||c.st!=='dropWait'||c.wait>1e-9||c.wp?.length||!c.carry) return false;
+  const d = drv(c.drv); if (!d) return;
+  if(!recordHandoff(c,gameNow()))return false;
+  const handoff=c.trip.handoff,baseProfit=handoff.baseProfit,v=handoff.amount;
+  if(!settleTrip(S,c,v,gameNow(),{offline:handoff.offline}))return false;
+  completeConversation(S,c,gameNow(),handoff.entertainmentTip||0);
+  c.carry=false;c.trip.phase='completed';
+  // R7 stats + Bagel Pass counters, once per settled receipt.
+  const meters=Number.isFinite(c.trip.distanceM)&&c.trip.distanceM>0?c.trip.distanceM:0;
+  S.st.meters=(S.st.meters||0)+meters;recordIncome(S,handoff.at,v);
+  track('del',1);track('earn',v);track('miles',meters/1609.344);
+  if(!worldAdvancingOffline())sfxThrottled('cash',1800);
+  if(c.trip.fulfilledAt>c.trip.expectedAt)addComplaint(S,c,c.trip.fulfilledAt,'late');
+  else addCompliment(S,c,gameNow());
+  const wear=applyTripWear(S,c);
+  if (!S.owned) {
+    S.share = Math.min(100, S.share + (0.04 + 80 * baseProfit / 1e6) * (c.stage ? 1.5 : 1));
+    if (S.share >= 100) { S.share = 100; S.owned = true; setTimeout(victory, 300); }
+  }
+  const p = Number.isFinite(c.trip.handoff.incidentRisk)?c.trip.handoff.incidentRisk:fatigueRisk(d,c);
+  if (Math.random() < p) {
+    if(wear<1){c.wear=Math.min(1,(c.wear||0)+0.25);}
+    addComplaint(S,c,gameNow(),'reckless');
+    c.lastIncident={at:gameNow(),driverId:d.id,tripId:c.trip.id,customerId:c.trip.customerId,type:(d.life?.awakeMs||0)>=24*HOUR?'fatigue fender-bender':'cartoon driving incident'};
+    if(d.life&&(d.life.awakeMs||0)>=24*HOUR)d.life.cooldownUntil=gameNow()+60000;
+    d.inc++; S.rating = Math.max(1, S.rating - 0.04);
+    addLog(`⚠️ ${d.name} had an incident`);
+  } else S.rating = Math.min(5, S.rating + (d.cust - 3.4) * 0.005);
+  // incidental part find is rare now — sidequests are main source
+  if (Math.random() < 0.06 * (1 + 0.1 * S.up.scav)) {
+    S.drops.push({ x: c.x, y: c.y, k: PTK[(Math.random() * 4) | 0], t: Math.random() < 0.1 ? 1 : 0, age: 0, osm: 1 });
+  }
+  if((c.wear||0)>=1 && c.status==='ok'){
+    sendToService(S,c,gameNow(),'wear');
+    addLog(`${carLabel(c)} limped into the ghetto shop for duct-tape service.`);
+    toast(`🔧 ${carLabel(c)} is in the shop (${Math.ceil(serviceDurationMs(S,c)/1000)}s).`);
+  }
+  floats.push({ x: c.x, y: c.y - 12, txt: '+' + fmt(v), a: 0 });
+  if (S.tut === 2 && S.st.del >= 1) S.tut = 3;
+  checkMiles();return true;
+}
+function worldAdvancingOffline(){return worldOffline||(typeof document!=='undefined'&&document.hidden);}
+const sfxLast={};
+function sfxThrottled(name,ms){const t=performance.now();if(t-(sfxLast[name]||-1e9)<ms)return;sfxLast[name]=t;sfx(S,name);}
+
+function maybePolice(c, alley, speedRatio) {
+  const now = gameNow();
+  if (now < Math.max(policeCooldownUntil,S.runtime?.policeCooldownUntil||0)) return;
+  if (S.police?.active && !['ticket','warn','escape','impound','totaled'].includes(S.police.active.status)) return;
+  const d = drv(c.drv); if (!d) return;
+  const eventId = 'p' + S.nid++;
+  let st = S.police || emptyPoliceState();
+  st = reducePolice(st, { type: 'FLAG', eventId, carId: c.id, driverId: d.id, now, speedRatio, alley });
+  st = reducePolice(st, {
+    type: 'CHECK_PULLOVER', eventId, driver: d, car: c,
+    context: { speedRatio, alley }, rng: mulberry32((S.nid * 17) ^ (now & 0xffff)), now,
+  });
+  S.police = st;
+  if (!st.active || st.active.status !== 'pullover') return;
+  policeCooldownUntil = now + 45000;if(S.runtime)S.runtime.policeCooldownUntil=policeCooldownUntil;
+  // Auto-resolve with flee chance for risky drivers
+  const flee = Math.random() < (d.risk * 0.55 + (alley ? 0.1 : 0));
+  S.police = reducePolice(S.police, {
+    type: 'RESOLVE', eventId, choice: flee ? 'flee' : 'comply', driver: d, car: c,
+    context: { speedRatio, alley }, rng: mulberry32(S.nid * 31), now: now + 1,
+  });
+  applyPoliceOutcome(c, d, S.police.active?.status, alley);
+  S.police = reducePolice(S.police, { type: 'ACK', eventId });
+}
+
+function applyPoliceOutcome(c, d, outcome, alley) {
+  const fx = policeSideEffects(outcome, { driver: d, car: c });
+  if (fx.cashDelta) S.cash = Math.max(0, S.cash + (outcome === 'ticket' ? -TICKET_FINE.ticket : fx.cashDelta));
+  if (alley && outcome === 'ticket') S.cash = Math.max(0, S.cash - (TICKET_FINE.alley - TICKET_FINE.ticket));
+  d.morale = Math.max(0, Math.min(100, d.morale + fx.moraleDelta));
+  d.inc += fx.incDelta;
+  if (outcome === 'impound' || fx.parkCar) {
+    c.status = 'impounded';
+    c.impoundUntil = gameNow() + 24 * 3600e3;
+    addComplaint(S,c,gameNow(),'reckless');c.trip=null;c.carry=false;
+    c.drv = null; c.st = 'idle'; c.wp = [];
+    S.cash = Math.max(0, S.cash - IMPOUND_FEE);
+    addLog(`🚓 ${carLabel(c)} impounded. Pay tow to recover.`);
+    toast(`🚓 ${carLabel(c)} was impounded.`);
+  } else if (outcome === 'totaled' || fx.removeCar) {
+    addComplaint(S,c,gameNow(),'reckless');c.trip=null;c.carry=false;
+    c.status = 'totaled'; c.disabled = true; c.drv = null; c.st = 'idle'; c.wp = [];
+    addLog(`💥 ${carLabel(c)} totaled.`);
+    toast(`💥 ${carLabel(c)} was totaled. Salvage it in Fleet.`);
+  } else if (outcome === 'escape') {
+    toast(`💨 ${d.name} got away from a stop.`);
+    addLog(`💨 ${d.name} fled a stop`);
+  } else if (outcome === 'ticket') {
+    toast(`🎫 Ticket — ${fmt(TICKET_FINE.ticket)}`);
+  } else if (outcome === 'warn') {
+    toast(`👮 Warning only.`);
+  }
+  if(worldAdvancing)worldAssignPending=true;else assign();
+  save();
+}
+
+function addLog(s) { S.log.unshift(s); S.log = S.log.slice(0, 8); }
+function checkMiles() {
+  const done = checkGoals(S, { addXp: passXp });
+  if (!done.length) return;
+  for (const d of done) earnTokens(S, TOKEN_EARN.goal, 'goal-' + d.goal.id, d.goal.title);
+  sfx(S, 'goal');
+  if (done.length === 1) toast(`🏆 ${done[0].goal.title}! ${done[0].summary} — ${done[0].goal.joke}`);
+  else toast(`🏆 ${done.length} goals paid out! ${done.map((d) => d.goal.title).slice(0, 3).join(' · ')}${done.length > 3 ? '…' : ''}`);
+}
+
+function updateQuests(now) {
+  for (const qid of Object.keys(S.quests.quests || {})) {
+    const q = S.quests.quests[qid];
+    if (!q || q.status === 'claimed' || q.status === 'failed' || q.status === 'abandoned') continue;
+    const r = tickWallclockQuest(S.quests, { questId: qid, now });
+    S.quests = r.state;
+  }
+  for (const c of S.cars) {
+    if (c.st === 'quest' && !carOnSidequest(S.quests, c.id) && !driverOnSidequest(S.quests, c.drv)) {
+      c.st = 'idle';
+      if (isCarEarning(c)) plan(c);
+    }
+  }
+}
+
+function rollQuestBoard() {
+  const durs = [15 * 60e3, 30 * 60e3, 60 * 60e3, 2 * 3600e3, 4 * 3600e3]; // real wall-clock
+  questBoard = [];
+  for (let i = 0; i < 3; i++) {
+    questBoard.push({
+      id: 'qb' + i + '_' + ((gameNow() / 60000) | 0),
+      title: ['Parts run', 'Warehouse scoop', 'Alley salvage'][i],
+      durationMs: durs[i % durs.length],
+      rewardPart: { k: PTK[(Math.random() * 4) | 0], t: Math.min(3, (Math.random() * (1 + S.up.scav * 0.3)) | 0) },
+    });
+  }
+}
+
+function startQuest(boardItem, carId, driverId) {
+  const car = S.cars.find((c) => c.id === carId);
+  const driver = drv(driverId);
+  const elig = canAssignQuestGame({ car, driver, questState: S.quests });
+  if (!elig.ok) { toast('Cannot assign: ' + elig.reason); return; }
+  const now = gameNow();
+  applyRuntimeProgress(now);
+  const current=canAssignQuestGame({car,driver,questState:S.quests});
+  if(!current.ok){toast('Cannot assign: '+current.reason);return;}
+  const qid = 'q' + S.nid++;
+  const r = assignWallclockQuest(S.quests, {
+    questId: qid, driverId, carId, now, durationMs: boardItem.durationMs,
+    rewardPart: boardItem.rewardPart, meta: { title: boardItem.title },
+    autoStart: true,
+  });
+  if (r.error) { toast(r.error); return; }
+  S.quests = r.state;
+  car.st = 'quest'; car.wp = [];car.trip=null;car.carry=false;
+  toast(`📦 ${driver.name} on "${boardItem.title}" (${Math.round(boardItem.durationMs / 60000)}m real time)`);
+  assign(); save(); renderSheet();
+}
+
+function claimQuest(qid) {
+  const now = gameNow();
+  // ensure completed
+  let r = tickWallclockQuest(S.quests, { questId: qid, now });
+  S.quests = r.state;
+  const q = S.quests.quests[qid];
+  if (!q || q.status !== 'completed') { toast('Quest not ready'); return; }
+  const slot = S.inv.indexOf(null);
+  if (slot < 0) { toast('Parts bin full — merge or install first'); return; }
+  r = claimWallclockQuest(S.quests, { questId: qid, now });
+  S.quests = r.state;
+  if (r.grantedPart) {
+    S.inv[slot] = r.grantedPart;
+    S.best = Math.max(S.best, r.grantedPart.t);
+    toast(`🧩 Got level ${r.grantedPart.t + 1} ${PT[r.grantedPart.k][1]}`);
+    S.st.questsClaimed = (S.st.questsClaimed || 0) + 1; track('quest', 1); sfx(S, 'wrench');
+  } else if (r.error === 'already_claimed') toast('Already collected');
+  assign(); save(); renderSheet(); checkMiles();
+}
+
+function recoverImpound(cid) {
+  const c = S.cars.find((x) => x.id === cid);
+  if (!c || c.status !== 'impounded') return;
+  if (carOnSidequest(S.quests, c.id) || driverOnSidequest(S.quests, c.drv)) { toast('Car reserved until quest completes'); return; }
+  const days = Math.max(0, Math.ceil((gameNow() - (c.impoundUntil - 24 * 3600e3)) / 86400e3));
+  const fee = IMPOUND_FEE + Math.max(0, days - 1) * 50;
+  if (S.cash < fee) { toast('Need ' + fmt(fee)); return; }
+  S.cash -= fee; c.status = 'ok'; c.impoundUntil = 0; placeCarAtHQ(c);
+  toast(`Recovered ${carLabel(c)} for ${fmt(fee)}`);
+  assign(); save(); renderSheet();
+}
+function salvageTotaled(cid) {
+  const c = S.cars.find((x) => x.id === cid);
+  if (!c || c.status !== 'totaled') return;
+  if (carOnSidequest(S.quests, c.id) || driverOnSidequest(S.quests, c.drv)) { toast('Car reserved until quest completes'); return; }
+  const scrap = Math.floor(MODELS[c.m][1] * TOTALED_SALVAGE_FRAC);
+  S.cash += scrap;
+  S.cars = S.cars.filter((x) => x.id !== cid);
+  toast(`Salvaged for ${fmt(scrap)}`);
+  assign(); save(); renderSheet();
+}
+
+function hud() {
+  if ($('billsEvent')) {
+    $('billsEvent').textContent = billsTrafficClear ? '🏈 Observed Bills boost · 2× net food profit · clear simulated traffic'
+      : S.bills?.status === 'live' ? 'Bills status expired · normal profit / simulated traffic'
+      : S.bills?.status === 'not-playing' ? 'Official page: no live label · normal profit / simulated traffic' : 'Bills live labels unverified/unavailable · normal gameplay';
+  }
+  if ($('gpsNote')) {
+    const follow = followId && S.drivers.find(d=>d.id===followId);
+    const quip = gpsVoiceLine({ now: gameNow(), billsClear: billsTrafficClear, derehw: follow?.personId===S.people?.derehwId });
+    const wx = weatherFlavor(gameNow());
+    $('gpsNote').textContent = (billsTrafficClear ? 'Bills boost · simulated traffic clear. ' : 'Simulated NY rush · OSM limits / estimates. ') + (quip || '') + ' · ' + wx;
+  }
+  $('cash').textContent = fmt(S.cash);
+  const rate = rateNow();
+  const live = liveRatePerMin(S, gameNow());
+  if (live != null && live > (S.st.peakRate || 0)) S.st.peakRate = live;
+  $('rate').textContent = `${fmt(rate)}/min${live == null ? ' est.' : ''} · ${S.cars.filter(isCarEarning).length}/${liveCars().length} working`;
+  if ($('ptitle')) $('ptitle').textContent = playerTitle(S);
+  if ($('eventTicker')) { const html = renderEventTicker(S, gameNow()); if ($('eventTicker')._h !== html) { $('eventTicker').innerHTML = html; $('eventTicker')._h = html; } }
+  if ($('passMini')) { const ps = passSummary(S, gameNow()); $('passMini').style.setProperty('--p', Math.round(100 * ps.into / ps.need) + '%'); $('passMiniTxt').textContent = `🥯 T${ps.tier}${ps.claimable.length ? ' · ' + ps.claimable.length + ' to claim' : ''}`; }
+  if ($('nextGoal')) $('nextGoal').textContent = nextGoalLine(S);
+  if ($('tokenAmt')) $('tokenAmt').textContent = (S.tokens?.balance || 0).toLocaleString('en-US');
+  if ($('muteBtn')) { const m = isMuted(S); $('muteBtn').textContent = m ? '🔇' : '🔊'; $('muteBtn').setAttribute('aria-pressed', String(m)); $('muteBtn').setAttribute('aria-label', m ? 'Sound off — tap to unmute' : 'Sound on — tap to mute'); }
+  $('stars').textContent = '★'.repeat(Math.round(S.rating)) + '☆'.repeat(5 - Math.round(S.rating));
+  $('zone').textContent = '📍 Buffalo';
+  $('sharefill').style.width = S.share + '%';
+  $('sharetxt').textContent = 'You ' + Math.floor(S.share) + '%';
+  $('rivaltxt').textContent = RIVAL;
+  // stash
+  const capH = (S.stash.capMs || STASH_CAP_MS) / 3600e3;
+  const fill = Math.min(100, (100 * (S.stash.accruedMs || 0)) / (S.stash.capMs || STASH_CAP_MS));
+  $('stashAmt').textContent = fmt(S.stash.amount || 0);
+  $('stashFill').style.width = fill + '%';
+  $('stashCap').textContent = `Stash ${fill | 0}% · ${capH}h cap`;
+  $('collectStash').disabled = !(S.stash.amount > 0.5);
+  renderDriverStrip();
+}
+
+function renderDriverStrip() {
+  const el = $('driverStrip');
+  if (!el) return;
+  el.innerHTML = S.drivers.filter(d=>S.cars.some(c=>c.drv===d.id)).slice(0,8).map((d) => {
+    const car = S.cars.find((c) => c.drv === d.id);
+    const on = followId === d.id ? 'on' : '';
+    const cue = carOnSidequest(S.quests, car?.id) || driverOnSidequest(S.quests, d.id) ? '#ff9f1c' : car ? '#2fbf71' : '#666';
+    return `<button type="button" class="drvBubble ${on}" data-follow="${d.id}" title="${d.name}"><span>${personFace(d)}</span><i class="cue" style="background:${cue}"></i></button>`;
+  }).join('');
+}
+
+function refreshNav() {
+  const nd = S.disputes.length;
+  const nq = Object.values(S.quests.quests || {}).filter((q) => q.status === 'completed').length;
+  $('nav').innerHTML = [
+    ['parts', '🧩', 'Parts', S.inv.filter(Boolean).length],
+    ['drivers', '🧑', 'Drivers', S.cars.some((c) => c.status === 'ok' && !c.drv) ? '!' : 0],
+    ['fleet', '🚗', 'Fleet', 0],
+    ['shop', '🔧', 'Shop', 0],
+    ['quests', '📦', 'Quests', nq || 0],
+    ['pass', '🥯', 'Pass', passBadge()],
+    ['disputes', '🔔', 'Alerts', nd + unreadReportCount(S)],
+    ['goal', '📊', 'Stats', 0],
+  ].map(([t, ic, n, b]) => `<button data-t="${t}" class="${tab === t ? 'on' : ''}"><b>${ic}</b>${n}${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('');
+}
+
+function passBadge() {
+  const now = gameNow(), ps = passSummary(S, now);
+  const t = currentTasks(S, now, { fleet: liveCars().length, ratePerMin: rateNow() });
+  const ready = [...t.daily, ...t.weekly].filter((x) => x.ready).length;
+  return ps.claimable.length + ready + (ps.checkedIn ? 0 : 1) + (ps.bonusAvail > 0 ? 1 : 0);
+}
+function finishPartAction(result, message) {
+  if (!result.ok) { selectedPart = null; toast(result.error); renderSheet(); return false; }
+  selectedPart = null;
+  checkMiles(); // reward changes belong in the same serialized commit
+  save();
+  toast(message); renderSheet(); hud(); refreshNav();
+  return true;
+}
+function tapInventoryPart(index) {
+  if (selectedPart && !selectionCurrent(S, selectedPart)) {
+    selectedPart = null; toast('Inventory changed — select a part again'); renderSheet(); return;
+  }
+  if (!S.inv[index]) { selectedPart = null; renderSheet(); return; }
+  if (selectedPart?.index === index) { selectedPart = null; renderSheet(); return; }
+  const p = S.inv[index];
+  if (selectedPart && p.k === selectedPart.k && p.t === selectedPart.t && p.t < PMAX - 1) {
+    const result = mergeSelectedPart(S, selectedPart, index);
+    if (result.ok) { S.st.merges = (S.st.merges || 0) + 1; track('merge', 1); sfx(S, 'wrench'); }
+    finishPartAction(result, `Merged into level ${p.t + 2} ${PT[p.k][1]}`); return;
+  }
+  selectedPart = selectPart(S, index, ++partSelectionToken);
+  renderSheet();
+}
+function partActionsHtml() {
+  if (!selectedPart || !selectionCurrent(S, selectedPart)) { selectedPart = null; return ''; }
+  const p = selectedPart, token = p.token;
+  const eligible = S.cars.filter(c => canInstallPart(S, p, c).ok);
+  return `<div class="card"><h3>${PT[p.k][0]} Level ${p.t + 1} ${PT[p.k][1]} selected</h3>
+    <p class="muted">Tap another matching part to merge. Or install on an eligible car below; the part is consumed.</p>
+    ${eligible.map(c => `<div class="row"><span>${carLabel(c)} · ${PT[p.k][1]} ${c.p[p.k] || 0} → ${p.t + 1}</span><button class="btn sm g" data-install="${c.id}" data-parttoken="${token}">Install</button></div>`).join('') || '<p class="muted">No eligible cars. Quest-reserved, impounded, totaled, and equal/better upgrades cannot receive this part.</p>'}
+    <button class="btn sm r" data-discard="${token}">Discard selected part…</button>
+    <p class="muted">Discard asks for confirmation and frees one slot; no cash or parts are granted.</p></div>`;
+}
+
+function renderSheet() {
+  if (selectedPart && !selectionCurrent(S, selectedPart)) selectedPart = null;
+  const b = $('sbody');
+  const T = { tokens: '🔥 Hot Token shop', parts: '🧩 Parts bin', drivers: '🧑 Drivers', fleet: '🚗 Fleet & lot', shop: '🔧 Sal’s mechanic shop', quests: '📦 Sidequests', pass: '🥯 Bagel Pass', disputes: '🔔 Alerts', goal: '📊 Stats & goals' };
+  $('stitle').textContent = T[tab] || '';
+  if (tab === 'parts') {
+    b.innerHTML = `<div id="pgrid">${S.inv.map((p, i) => p
+      ? `<button type="button" aria-label="${PT[p.k][1]} level ${p.t + 1}${selectedPart?.index === i ? ' selected' : ''}" aria-pressed="${selectedPart?.index === i}" class="pc ${selectedPart?.index === i ? 'selected' : ''}" data-i="${i}" style="border-color:${['#6b7280','#2fbf71','#4b6cf7','#a855f7','#ff9f1c'][p.t]}"><b>${PT[p.k][0]}</b><span>L${p.t + 1}</span></button>`
+      : `<button type="button" aria-label="Empty part slot" class="pc empty" data-i="${i}"></button>`).join('')}</div>
+      <p class="muted">Tap a part, then another of the same type and level to merge (max L5). Tap a selected part again to cancel. Install below on an eligible car. <b>Stage N needs every part at level N</b> plus Sal’s certification fee and real shop time.</p>
+      ${partActionsHtml()}
+      ${S.cars.filter(stageReady).map(c => stageCardHtml(c)).join('')}
+      ${crateCardHtml()}
+      <p class="muted">Bin full? Merge a matching pair to free a slot, install a part, or select one and confirm Discard. Ready quest rewards wait until there is space.</p>
+      <div class="card"><h3>Blueprints (real money)</h3><p class="muted">Paid blueprints would unlock part upgrade tiers instantly. <b>Not live yet</b> — no checkout. Game cash still buys cars &amp; hires.</p><button class="btn sm" disabled>Store coming later</button></div>`;
+  } else if (tab === 'drivers') {
+    b.innerHTML = S.drivers.map((d) => drvCard(d, true)).join('') +
+      `<h3>Applicants · 300-person pool</h3><p class="muted">6 at a time; hired and active customers excluded. Next shift shown in NY time.</p><button class="btn sm" data-moreapps="1">Next 6 applicants</button>` + S.apps.map((d) => drvCard(d, false)).join('');
+  } else if (tab === 'fleet') {
+    b.innerHTML = S.cars.map((c) => {
+      let extra = '';
+      if (c.status === 'impounded') extra = `<button class="btn sm g" data-recover="${c.id}">Recover impound</button>`;
+      if (c.status === 'totaled') extra = `<button class="btn sm" data-salvage="${c.id}">Salvage</button>`;
+      const questing = carOnSidequest(S.quests, c.id);
+      return `<div class="card"><h3>${carLabel(c)} · Stage ${c.stage + 1} ${c.status !== 'ok' ? '· ' + c.status : ''}${questing ? ' · 📦 quest' : ''}</h3>
+        <div class="muted">${c.drv && drv(c.drv) ? personFace(drv(c.drv)) + ' ' + drv(c.drv).name : 'No driver'} · ${PTK.map((k) => PT[k][0] + (c.p[k] || 0)).join(' ')}</div>
+        <p class="muted">${c.drv&&drv(c.drv)?driverStatus(drv(c.drv)):'No driver'}${c.travel?' · '+Math.round(c.travel.speedMps/.44704)+' mph · '+(c.travel.limitSource==='osm'?'OSM limit ':'ESTIMATED travel target ')+Math.round(c.travel.limitMps/.44704)+' mph':''}${c.status==='servicing'?' · 🔧 shop until '+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',second:'2-digit'}).format(c.serviceUntil):''}${typeof c.wear==='number'?' · wear '+Math.round((c.wear||0)*100)+'%':''}${c.trip?' · ~'+Math.ceil(tripETA(c)/60)+'m ETA · '+(c.trip.kind==='passenger'&&c.carry?'Rider: ':'Customer: ')+escapeXml(personName(S,c.trip.customerId)):''}</p><div class="row"><button class="btn sm b" data-car="${c.id}">Open</button><button class="btn sm" data-dashcam="${c.id}">🎥 Dashcam</button>${stageReady(c) ? stageButtonHtml(c) : ''}${!questing && c.status !== 'impounded' && c.status !== 'totaled' ? `<button class="btn sm r" data-sell="${c.id}">Sell to Sal · ${fmt(carAssetValue(c))}</button>` : ''}${extra}</div>${c.stage < STAGES.length - 1 && !stagePartsReady(c) ? `<div class="muted">Next stage needs all parts ≥ L${c.stage + 2}.</div>` : ''}</div>`;
+    }).join('') +
+      lotCardHtml() +
+      `<h3 class="sect">Sal’s used car lot</h3>` + MODELS.map((m, i) => carShopCardHtml(m, i)).join('') +
+      `<h3 class="sect">Fleet upgrades</h3>` + Object.entries(UPG).map(([k, u]) => {
+        const c = upCost(k); const l = S.up[k];
+        return `<div class="card"><h3>${u.n} <span class="muted">Lv ${l}/${u.max}</span></h3><div class="muted">${u.d}</div>
+          <button class="btn sm g" data-u="${k}" ${l >= u.max || S.cash < c ? 'disabled' : ''}>${l >= u.max ? 'Maxed' : 'Buy · ' + fmt(c)}</button></div>`;
+      }).join('');
+  } else if (tab === 'shop') {
+    ensureShop(S);
+    const next = nextGradeDef(S);
+    const gate = next ? canUnlockShopGrade(S, next.grade) : { ok:false, error:'Maxed the tire-fire institute.' };
+    const tree = SHOP_GRADES.map(g => {
+      const owned = S.shop.grade >= g.grade;
+      const open = S.shop.grade + 1 === g.grade;
+      const req = g.needCars ? `${g.needCars} cars (any stage)` : `${g.needCount} Stage ${g.needStage} cars`;
+      return `<div class="card ${owned?'':'muted'}"><h3>${owned?'✅':'🔒'} ${escapeXml(g.label)}</h3>
+        <p>${escapeXml(g.blurb)}</p>
+        <div class="muted">Requires ${escapeXml(req)} · ${g.maintBonus*100|0}% faster service · ${g.duraBonus*100|0}% tougher fleet · ${fmt(g.cost)}</div>
+        ${open?`<button class="btn sm g" data-shopgrade="${g.grade}" ${gate.ok?'':'disabled'}>${gate.ok?'Open / upgrade · '+fmt(g.cost):escapeXml(gate.error)}</button>`:owned?'<div class="muted">Owned.</div>':'<div class="muted">Locked until earlier grades are bought.</div>'}</div>`;
+    }).join('');
+    const passives = Object.entries(PASSIVES).map(([k,u]) => {
+      const level = S.shop[u.key]||0;
+      const buy = canBuyPassive(S,k);
+      return `<div class="card"><h3>${escapeXml(u.name)} <span class="muted">Lv ${level}/${PASSIVE_MAX}</span></h3>
+        <div class="muted">${escapeXml(u.blurb)}</div>
+        <button class="btn sm g" data-shoppassive="${k}" ${buy.ok?'':'disabled'}>${level>=PASSIVE_MAX?'Maxed':buy.ok?'Buy · '+fmt(buy.cost):escapeXml(buy.error)}</button></div>`;
+    }).join('');
+    b.innerHTML = `${renderShopSvg(S)}
+      <p class="muted">A deliberately ghetto garage. Layered clip-art only. Fleet-wide service speed ${maintenanceSpeedMul(S).toFixed(2)}× · durability ${durabilityMul(S).toFixed(2)}×. Grades gate on fleet size and car stage. Passives are cheaper incremental wrenches.</p>
+      <h3>Upgrade tree</h3>${tree}<h3>Lower-tier passives</h3>${passives}`;
+  } else if (tab === 'quests') {
+    const active = Object.values(S.quests.quests || {}).filter((q) => ['assigned', 'in_progress', 'completed'].includes(q.status));
+    b.innerHTML = `<p class="muted">Sidequests use <b>real wall-clock time</b>. Assigned driver <b>and</b> car pause normal deliveries until done. A manual quest overrides shift/sleep until its fixed deadline; it does not pay ordinary delivery income. Claim parts once.</p>` +
+      active.map((q) => {
+        const left = q.endsAt ? Math.max(0, q.endsAt - gameNow()) : q.durationMs;
+        const mins = Math.ceil(left / 60000);
+        return `<div class="card"><h3>${q.meta?.title || 'Quest'} · ${q.status}</h3>
+          <div class="muted">${faceFor(drv(+q.driverId) || {})} driver #${q.driverId} · car #${q.carId}<br>
+          ${q.status === 'completed' ? 'Ready to collect' : `~${mins} min left (real time)`}<br>
+          Reward: ${PT[q.rewardPart.k][0]} L${q.rewardPart.t + 1}</div>
+          ${q.status === 'completed' ? `<button class="btn sm g" data-claim="${q.id}">Collect part</button>` : ''}</div>`;
+      }).join('') +
+      `<h3>Available</h3>` + questBoard.map((qb, i) => `<div class="card"><h3>${qb.title}</h3>
+        <div class="muted">${Math.round(qb.durationMs / 60000)} min real · ${PT[qb.rewardPart.k][0]} L${qb.rewardPart.t + 1}</div>
+        <label class="muted">Car+driver pair</label>
+        <select id="qp${i}">${S.cars.filter((c) => c.status === 'ok' && c.drv && !c.disabled && !carOnSidequest(S.quests, c.id) && !driverOnSidequest(S.quests, c.drv) && drv(c.drv)).map((c) => `<option value="${c.id}:${c.drv}">${carLabel(c)} + ${drv(c.drv)?.name}</option>`).join('')}</select>
+        <button class="btn sm g" data-startq="${i}" ${!S.cars.some((c) => canAssignQuestGame({ car: c, driver: drv(c.drv), questState: S.quests }).ok) ? 'disabled' : ''}>Assign</button></div>`).join('');
+  } else if (tab === 'disputes') {
+    if (unreadReportCount(S) > 0) { S.st.callinsRead = (S.st.callinsRead || 0) + unreadReportCount(S); track('callins', 1); }
+    markReportsRead(S);
+    const callins=(S.reports?.items||[]).map(q=>`<div class="card receipt ${q.kind}"><h3>${q.kind==='event'?'📣':'📞'} ${escapeXml(q.name)}${q.kind==='ocean-lost'?' · lost at sea':q.kind==='news'?' · city desk':q.kind==='event'?' · random event':q.kind==='fender-bender'?' · fender-bender':' · reports in'}</h3><p>${escapeXml(q.text)}</p><span class="muted">${q.kind==='ocean-lost'?'Lost at sea':q.kind==='call-in'?'Driver call-in · boss channel':q.kind==='event'?'Monthly event desk':q.kind==='fender-bender'?'Boss call-in · minor crash, no cash lost':'Flavor report'}</span></div>`).join('');
+    const compliments=(S.compliments||[]).map(q=>`<div class="card"><h3>${escapeXml(personName(S,q.customerId))} · compliment</h3><p>${escapeXml(q.text)}</p><span class="muted">In-game compliment · ${q.customerId}</span></div>`).join('');
+    b.innerHTML = callins + (S.complaints||[]).map(q=>`<div class="card"><h3>${escapeXml(personName(S,q.customerId))} · ${escapeXml(q.reason)}</h3><p>${escapeXml(q.text)}</p><span class="muted">In-game complaint · ${q.customerId}</span></div>`).join('') + compliments + (S.disputes.map((q, i) => `<div class="card"><h3>${q.t}</h3><div class="muted">${q.b}</div></div>`).join('') || (!callins && !compliments && !(S.complaints||[]).length ? '<div class="card muted">No disputes right now.</div>' : '')) +
+      `<div class="muted">${S.log.join('<br>')}</div>`;
+  } else if (tab === 'tokens') {
+    b.innerHTML = renderTokenShopHtml(S, gameNow(), { fmt, purchasesEnabled: TOKEN_PURCHASES_ENABLED });
+  } else if (tab === 'pass') {
+    const now = gameNow();
+    b.innerHTML = renderPassHtml(S, now, { fmt, ratePerMin: rateNow(), fleet: liveCars().length });
+  } else if (tab === 'goal') {
+    b.innerHTML = renderStatsHtml(S, gameNow(), { fmt, rival: RIVAL, isWorking: isCarEarning }) +
+      `<div class="card"><h3>Map data</h3><div class="muted">© OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">ODbL</a>. Category icons only — no business names.</div></div>`;
+  }
+}
+
+function stageButtonHtml(c) {
+  const cost = stageCertCost(c), ms = stageShopMs(c, maintenanceSpeedMul(S));
+  return `<button class="btn sm g" data-stage="${c.id}" ${S.cash < cost ? 'disabled' : ''}>⭐ Stage ${c.stage + 2} · ${fmt(cost)} · ${fmtDur(ms)} in shop</button>`;
+}
+function stageCardHtml(c) {
+  return `<div class="card wo"><h3>${carLabel(c)} → Stage ${c.stage + 2} · ${escapeXml(STAGES[c.stage + 1].n)}</h3><div class="muted">Parts ready. Sal certifies it (cash) and keeps it in the shop for real time. Faster wrenches shorten the wait.</div>${stageButtonHtml(c)}</div>`;
+}
+function fmtDur(ms) {
+  const m = Math.round(ms / 60000);
+  if (m < 1) return Math.round(ms / 1000) + 's';
+  if (m < 60) return m + 'm';
+  const h = Math.floor(m / 60), r = m % 60;
+  return h + 'h' + (r ? ' ' + r + 'm' : '');
+}
+function crateDay() { ensureEcon(S); const k = dayKey(gameNow()); if (S.econ.crates.day !== k) S.econ.crates = { day: k, bought: 0 }; return S.econ.crates; }
+function crateCardHtml() {
+  const cost = crateCost(crateDay().bought);
+  return `<div class="card wo"><h3>🗑️ Junkyard parts crate</h3><div class="muted">A random L1 part (10% chance of L2) dug out of a dumpster behind a car wash. Price climbs with each crate today (${crateDay().bought} opened). Resets at midnight NY.</div>
+    <button class="btn sm" data-crate="1" ${S.cash < cost || S.inv.indexOf(null) < 0 ? 'disabled' : ''}>Dig · ${fmt(cost)}</button></div>`;
+}
+function lotCardHtml() {
+  const slots = garageSlots(S), used = liveCars().length, cost = slotCost(slots);
+  return `<div class="card lot"><h3>🅿️ Garage lot · ${used}/${slots} spots</h3><div class="muted">Every car needs a spot. Spots get pricier as the neighbors get angrier. Max ${MAX_SLOTS}.</div>
+    <button class="btn sm" data-slot="1" ${slots >= MAX_SLOTS || S.cash < cost ? 'disabled' : ''}>${slots >= MAX_SLOTS ? 'Lot maxed (zoning board crying)' : 'Pave another spot · ' + fmt(cost)}</button></div>`;
+}
+function carShopCardHtml(m, i) {
+  const cost = carCost(i), unlocked = modelUnlocked(S, i), full = liveCars().length >= garageSlots(S);
+  const wait = MODEL_DELIVERY_MS[i] || 0;
+  const lock = unlocked ? '' : `<div class="muted">🔒 Needs shop Grade ${MODEL_UNLOCK_GRADE[i]}.</div>`;
+  const why = !unlocked ? 'Locked' : full ? 'Lot full — pave a spot' : 'Buy · ' + fmt(cost);
+  return `<div class="card car ${unlocked ? '' : 'locked'}"><h3><i class="swatch" style="background:${paintColor(S) || m[4]}"></i>${escapeXml(m[0])}</h3><div class="muted">~${fmt(m[3])}/trip gross · ${fmt(cost)}${wait ? ' · dealer wait ' + fmtDur(wait) : ' · drive it home today'}</div>${lock}
+    <button class="btn sm g" data-buy="${i}" ${!unlocked || full || S.cash < cost ? 'disabled' : ''}>${why}</button></div>`;
+}
+
+function drvCard(d, mine) {
+  const car = mine && S.cars.find((c) => c.drv === d.id);
+  return `<div class="card"><h3>${personFace(d)} ${d.name} <span class="stars">${'★'.repeat(drvStars(d))}</span></h3>
+    <div class="muted">Fictional ID ${d.personId||'pending'} · ${driverStatus(d)}</div>
+    ${isAiDriver(d.personId)?'<div class="muted">Selectable autonomous robot · trash-talks traffic · beep-boop enabled</div>':''}
+    ${(()=>{const p=d.personId&&getCharacter(d.personId);return p?`<div class="muted">${escapeXml(p.personality.quirk)} ${escapeXml(p.personality.clue)}</div>`:''})()}
+    <span class="trait">⚡ Ability ${d.spd.toFixed(2)}× (obeys road limits)</span>
+    <span class="trait">⚠️ Risk ${Math.round(d.risk * 100)}%</span>
+    <span class="trait">💵 Cut ${d.cut}%</span>
+    ${mine ? `<span class="trait">🚗 ${car ? carLabel(car) : 'benched'}</span>
+      <button class="btn sm r" data-f="${d.id}" ${driverOnSidequest(S.quests, d.id) || carOnSidequest(S.quests, car?.id) ? 'disabled title="Unavailable until sidequest completes"' : ''}>Fire</button>${driverOnSidequest(S.quests, d.id) ? '<div class="muted">Sidequest reserved — Fire unlocks at completion.</div>' : ''}` :
+      `<button class="btn sm g" data-h="${d.id}" ${S.cash < d.fee && !(S.tokens?.hireVouchers > 0) ? 'disabled' : ''}>${S.tokens?.hireVouchers > 0 ? 'Hire FREE (voucher)' : 'Hire · ' + fmt(d.fee)}</button>`}</div>`;
+}
+
+function resize() {
+  const r = cv().getBoundingClientRect();
+  DPR = Math.min(2, devicePixelRatio || 1);
+  VW = r.width; VH = r.height;
+  cv().width = VW * DPR; cv().height = VH * DPR;
+  const m = mm();
+  if (m) {
+    const s = m.getBoundingClientRect();
+    m.width = s.width * DPR; m.height = s.height * DPR;
+  }
+}
+
+function worldView() {
+  const halfW = (VW / 2) / cam.z, halfH = (VH / 2) / cam.z;
+  return { minX: cam.x - halfW, maxX: cam.x + halfW, minY: cam.y - halfH, maxY: cam.y + halfH };
+}
+
+function draw() {
+  const c = cx();
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  c.fillStyle = '#20251f';
+  c.fillRect(0, 0, VW, VH);
+  c.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * (VW / 2 - cam.x * cam.z), DPR * (VH / 2 - cam.y * cam.z));
+  const view = worldView();
+  const pad = 80;
+  const eids = edgesInAABB(EDGE_GRID, view.minX - pad, view.minY - pad, view.maxX + pad, view.maxY + pad);
+  // R8: roads from OSM tags — lane-count widths, class styling, bridges, lane paint, arrows.
+  if (cam.z < ROAD_CACHE_MAX_Z) drawRoadCache(c, view); // zoomed out: thousands of streets, cached bitmap
+  else drawRoads(c, MAP, eids, cam.z, ROAD_DECOR, view);
+  c.lineCap = 'butt';
+  // traffic signals (wall-clock cycle) — small icons
+  if (SIGNALS && cam.z > 0.3) {
+    const now = gameNow(), seen = new Set();
+    for (const ei of eids) {
+      const e = MAP.edges[ei];
+      for (const n of [e.a, e.b]) {
+        if (seen.has(n) || !SIGNALS.set.has(n)) continue; seen.add(n);
+        const p = MAP.nodes[n];
+        const s0 = signalState(n, 0, now).state, s1 = signalState(n, 1, now).state;
+        const col = (st) => st === 'green' ? '#2fe36b' : st === 'yellow' ? '#ffc72c' : '#ff3b3b';
+        c.fillStyle = '#111'; c.fillRect(p.x - 4.5, p.y - 4.5, 9, 9);
+        c.fillStyle = col(s0); c.beginPath(); c.arc(p.x - 2, p.y, 1.8, 0, 7); c.fill();
+        c.fillStyle = col(s1); c.beginPath(); c.arc(p.x + 2, p.y, 1.8, 0, 7); c.fill();
+      }
+    }
+  }
+  drawSpeedSigns(c, ROAD_DECOR, view, cam.z);
+  drawShields(c, ROAD_DECOR, view, cam.z);
+  // POIs
+  const pids = poisInAABB(POI_GRID, MAP.pois, view.minX - 40, view.minY - 40, view.maxX + 40, view.maxY + 40);
+  for (const id of pids) drawPoi(c, MAP.pois[id], cam.z);
+  // HQ marker
+  const hq = MAP.nodes[MAP.hq];
+  c.fillStyle = '#7b2ff7'; c.beginPath(); c.arc(hq.x, hq.y, 14, 0, 7); c.fill();
+  c.fillStyle = '#ffd23f'; c.font = 'bold 11px Arial'; c.textAlign = 'center'; c.fillText('HQ', hq.x, hq.y + 1);
+  // ambient traffic cars (viewport + margin only); bridge traffic draws over the street below
+  const ambDraw = AMB.cars.map((a) => ({ a, g: carGrade(MAP, a) })).sort((x, y) => x.g - y.g);
+  for (const { a } of ambDraw) {
+    const p = ambientPose(MAP, a);
+    if (p.x < view.minX - 30 || p.x > view.maxX + 30 || p.y < view.minY - 30 || p.y > view.maxY + 30) continue;
+    const crashed = a.crash && a.crash.until > gameNow();
+    const wob = crashed ? Math.sin(performance.now() / 70) * 0.08 * Math.max(0, 1 - (gameNow() - (a.crash.at || 0)) / 1500) : 0;
+    drawCarSprite(c, { x: p.x, y: p.y, ang: p.ang + wob, kind: a.kind, color: a.color, alpha: a.alpha, scale: AMB_SCALE, braking: a.braking || crashed });
+    if (crashed) drawSmoke(c, p.x, p.y, gameNow() - (a.crash.at || 0), a.id);
+  }
+  drawCrashPopups(c, view);
+  // fleet
+  const livery = paintColor(S);
+  const turboNow = (activeTurbo(S, gameNow())?.mult) || 0;
+  for (const car of S.cars) {
+    if (car.status === 'totaled') continue;
+    ensureCarPos(car);
+    if (car.x < view.minX - 40 || car.x > view.maxX + 40 || car.y < view.minY - 40 || car.y > view.maxY + 40) {
+      // still drawn if following
+      if (followId && car.drv === followId) {} else if (car.status === 'impounded') continue;
+      else if (!isCarEarning(car) && car.status === 'ok') { /* park offscreen ok */ }
+    }
+    const moving = car.status === 'ok' && !!car.wp?.length && isCarEarning(car) && !(car.redUntil > gameNow());
+    // player cars get a soft glow ring so they read against traffic
+    const fp = fleetPose(car);
+    c.fillStyle = 'rgba(255,199,44,.18)'; c.beginPath(); c.arc(fp.x, fp.y, 12, 0, 7); c.fill();
+    drawCarSprite(c, { x: fp.x, y: fp.y, ang: car.ang || 0, kind: PLAYER_KINDS[car.m] || 'sedan', color: livery || MODELS[car.m][4], scale: FLEET_SCALE, stage: car.stage, servicing: car.status === 'servicing', impounded: car.status === 'impounded', turbo: moving ? turboNow : 0, moving, clock: performance.now(), braking: car.redUntil > gameNow() });
+    if (car.crashUntil > gameNow()) drawSmoke(c, fp.x, fp.y, gameNow() - (car.crashAt || 0), car.id + 999);
+    if (car.carry) { c.font = '14px serif'; c.fillText(STAGES[car.stage].ic, fp.x, fp.y - 12); }
+  }
+  for (const d of S.drops) {
+    c.fillStyle = '#ffd23f88'; c.beginPath(); c.arc(d.x, d.y, 14, 0, 7); c.fill();
+    c.font = '16px serif'; c.fillText(PT[d.k][0], d.x, d.y + 1);
+  }
+  for (const f of floats) {
+    c.globalAlpha = Math.max(0, 1 - f.a);
+    c.fillStyle = '#7dff9b'; c.font = 'bold 14px Arial';
+    c.fillText(f.txt, f.x, f.y - f.a * 30);
+  }
+  c.globalAlpha = 1;
+  // GPS refresh is throttled separately from the main map.
+}
+
+// ---- R8 fleet lane placement, crash smoke and popups (visual only; sim positions untouched)
+const FLEET_SCALE = 0.65, FLEET_VIS = new WeakMap(); // R8.1: 0.8 → 0.65 so the fleet fits a lane
+function fleetLane(car) {
+  const ei = car.edgePath?.[car.pathI], e = MAP.edges[ei];
+  if (!e || !car.wp?.length) return null;
+  const dir = car.path?.[car.pathI] === e.b ? -1 : 1; // path[pathI] is the node we left: leaving b = travelling b→a
+  const n = lanesFor(e, dir) || lanesFor(e, -dir) || 1;
+  const A = MAP.nodes[dir === 1 ? e.a : e.b], B = MAP.nodes[dir === 1 ? e.b : e.a];
+  const L = Math.hypot(B.x - A.x, B.y - A.y) || 1;
+  const s = Math.max(0, Math.min(L, Math.hypot(car.x - A.x, car.y - A.y)));
+  return { ei, dir: lanesFor(e, dir) ? dir : -dir, lane: n - 1, s, A, B, e };
+}
+function fleetPose(car) {
+  const fl = fleetLane(car);
+  let ox = 0, oy = 0;
+  if (fl && lanesFor(fl.e, fl.dir)) {
+    const nrm = rightNormal(fl.A.x, fl.A.y, fl.B.x, fl.B.y), off = laneOffset(fl.e, fl.dir, fl.lane);
+    ox = nrm.x * off; oy = nrm.y * off;
+  }
+  // smooth the lane offset so turns and lane-count changes never snap
+  let v = FLEET_VIS.get(car); if (!v) FLEET_VIS.set(car, (v = { ox, oy }));
+  const k = 0.18; v.ox += (ox - v.ox) * k; v.oy += (oy - v.oy) * k;
+  return { x: car.x + v.ox, y: car.y + v.oy };
+}
+function fleetObstacles() {
+  const out = [];
+  for (const car of S.cars) {
+    if (car.status !== 'ok' || !isCarEarning(car)) continue;
+    const fl = fleetLane(car); if (!fl) continue;
+    // R8.1: the real drawn body (pose + sprite size) so ambient cars never drive through a fleet car
+    const vis = FLEET_VIS.get(car), fp = { x: car.x + (vis?.ox || 0), y: car.y + (vis?.oy || 0) }, [len, wid] = carDims(PLAYER_KINDS[car.m] || 'sedan', FLEET_SCALE);
+    out.push({ edge: fl.ei, dir: fl.dir, s: fl.s, len, wid, x: fp.x, y: fp.y, ang: car.ang || 0, v: car.redUntil > gameNow() ? 0 : (car.travel?.speedMps || 8) });
+  }
+  return out;
+}
+function drawSmoke(c, x, y, age, seed) {
+  if (age < 1200) { // impact flash
+    const k = 1 - age / 1200;
+    c.fillStyle = `rgba(255,214,64,${(0.7 * k).toFixed(3)})`;
+    c.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 4 : 10 * (0.6 + 0.4 * k); const a = (i / 10) * Math.PI * 2; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath(); c.fill();
+  }
+  for (let i = 0; i < 6; i++) {
+    const t = ((age / 1000) * 0.55 + i / 6 + ((seed * 0.137) % 1)) % 1;
+    const r = 3 + t * 9, a = 0.6 * (1 - t);
+    c.fillStyle = `rgba(205,205,205,${a.toFixed(3)})`;
+    c.beginPath(); c.arc(x + Math.sin(i * 2.1 + seed) * 3 + t * 4, y - 3 - t * 16, r, 0, 7); c.fill();
+  }
+}
+function drawCrashPopups(c, view) {
+  const now = gameNow();
+  AMB.popups = (AMB.popups || []).filter((p) => p.until > now);
+  for (const p of AMB.popups) {
+    if (p.x < view.minX || p.x > view.maxX || p.y < view.minY || p.y > view.maxY) continue;
+    const t = (now - p.at) / Math.max(1, p.until - p.at), alpha = t > 0.85 ? (1 - t) / 0.15 : Math.min(1, t * 8);
+    const s = 1 / cam.z;
+    c.save(); c.font = 'bold 11px Arial'; c.textAlign = 'center';
+    const lines = wrapText(c, '💥 ' + p.text, Math.min(190, VW - 40));
+    const w = Math.max(...lines.map((l) => c.measureText(l).width)) + 14, h = lines.length * 14 + 8;
+    // keep the bubble on screen even when the crash is near the edge
+    const bx = Math.max(view.minX + (w / 2 + 8) * s, Math.min(view.maxX - (w / 2 + 8) * s, p.x));
+    const by = Math.max(view.minY + (h + 12) * s, p.y - 14 * s - t * 8);
+    c.globalAlpha = Math.max(0, alpha); c.translate(bx, by); c.scale(s, s);
+    c.fillStyle = '#fff8e1'; c.strokeStyle = '#d84315'; c.lineWidth = 2;
+    c.beginPath(); c.roundRect ? c.roundRect(-w / 2, -h, w, h, 7) : c.rect(-w / 2, -h, w, h); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(-5, 0); c.lineTo(0, 7); c.lineTo(5, 0); c.fill();
+    c.fillStyle = '#3e2723'; lines.forEach((l, i) => c.fillText(l, 0, -h + 17 + i * 14));
+    c.restore();
+  }
+}
+function wrapText(c, text, maxW) {
+  const out = []; let line = '';
+  for (const w of text.split(' ')) { const t = line ? line + ' ' + w : w; if (c.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; }
+  if (line) out.push(line); return out.slice(0, 4);
+}
+function fleetCrashCheck(c) {
+  const t = c.trip; if (!t || t.crashDone) return;
+  if (t.crash === undefined) t.crash = fleetCrashPlan(t.id);
+  if (!t.crash || t.distanceM < t.crash.atM) return;
+  t.crashDone = true;
+  const at = worldAt ?? gameNow(), d = drv(c.drv);
+  c.redUntil = Math.max(c.redUntil || 0, at + t.crash.delayMs); // persisted hold → offline-exact
+  c.crashAt = at; c.crashUntil = at + Math.min(t.crash.delayMs, 25000);
+  if (Number.isFinite(t.expectedAt)) t.expectedAt += t.crash.delayMs; // the delay is never billed to the customer
+  const rec = fleetCrashReport(S, { tripId: t.id, driver: d ? { id: d.id, personId: d.personId, name: d.name } : null, at });
+  if (rec) addLog('💥 ' + rec.name + ': fender-bender, back in ' + Math.round(t.crash.delayMs / 1000) + 's');
+}
+
+// Zoomed out, the road layer is static (no lane paint), so draw it once into a bitmap covering
+// view + 25% margin and reuse it while panning; rebuilt when the zoom moves > 15% or we leave it.
+const ROAD_CACHE_MAX_Z = 0.65;
+let roadCache = null;
+function drawRoadCache(c, view) {
+  const z = cam.z, vw = view.maxX - view.minX, vh = view.maxY - view.minY;
+  const rc = roadCache;
+  const ok = rc && z / rc.z > 0.87 && z / rc.z < 1.15 && view.minX >= rc.minX && view.maxX <= rc.minX + rc.ww && view.minY >= rc.minY && view.maxY <= rc.minY + rc.wh;
+  if (!ok) {
+    const m = 0.25, minX = view.minX - vw * m, minY = view.minY - vh * m, ww = vw * (1 + 2 * m), wh = vh * (1 + 2 * m);
+    const res = z * Math.min(DPR, 1.5);
+    const cvs = rc?.cvs || document.createElement('canvas');
+    cvs.width = Math.ceil(ww * res); cvs.height = Math.ceil(wh * res);
+    const g = cvs.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cvs.width, cvs.height);
+    g.setTransform(res, 0, 0, res, -minX * res, -minY * res);
+    const ids = edgesInAABB(EDGE_GRID, minX - 40, minY - 40, minX + ww + 40, minY + wh + 40);
+    drawRoads(g, MAP, ids, z, ROAD_DECOR, { minX, minY, maxX: minX + ww, maxY: minY + wh });
+    roadCache = { cvs, z, minX, minY, ww, wh };
+  }
+  c.drawImage(roadCache.cvs, roadCache.minX, roadCache.minY, roadCache.ww, roadCache.wh);
+}
+
+function driverCenters() {
+  const out = [];
+  for (const c of S.cars) {
+    if (!c.drv || !isCarEarning(c)) continue;
+    ensureCarPos(c);
+    out.push({ x: c.x, y: c.y, id: c.drv });
+  }
+  return out;
+}
+
+// R8.1: ambient traffic gets its own smooth congestion (the fleet's per-edge congAt stays for pay/timing):
+// free-flowing by default, a touch heavier on arterials in rush hour, nothing on Bills days.
+function ambCongAt(ei) {
+  const now = gameNow(); if (billsActive(S.bills, now)) return 0;
+  return rushFactor(now) < .8 && rank(MAP.edges[ei]) >= 4 ? 1 : 0;
+}
+let AMB_MAJOR = false; // zoomed-out "major roads only" mode, with hysteresis so it never flickers
+function stepTraffic(dt) {
+  const view = worldView(), box = viewBox(view, VIEW_MARGIN_M / Math.max(0.3, cam.z));
+  const edgeIds = billsTrafficClear ? [] : edgesInAABB(EDGE_GRID, box.minX, box.minY, box.maxX, box.maxY);
+  // Too zoomed out = too many edges: thin to major roads so phones stay smooth. Cars on the dropped
+  // streets fade out (never pop); the mode only flips back well below the threshold.
+  if (edgeIds.length > 1700) AMB_MAJOR = true; else if (edgeIds.length < 1300) AMB_MAJOR = false;
+  const ids = AMB_MAJOR ? edgeIds.filter((ei) => rank(MAP.edges[ei]) >= 5) : edgeIds;
+  // Traffic runs on the same clock as the fleet (2× base, turbo included).
+  stepAmbient(AMB, MAP, ADJ, dt, { box, view, edgeIds: ids, congestionAt: ambCongAt, signals: SIGNALS, now: gameNow(), clear: billsTrafficClear, timeScale: speedScaleAt(S, gameNow()), obstacles: fleetObstacles() });
+}
+function rebuildAmbient() { AMB = createAmbient(); }
+
+let gpsAcc = 0, ambAcc = 0;
+const gpsLayers = new WeakMap();
+function drawGps(force = false) {
+  const canvas = mm(); if (!canvas) return;
+  const { w, h, dpr } = sizeGpsCanvas(canvas, devicePixelRatio || 1);
+  const fit = fitCity(MAP.bounds, w, h, gpsExpanded ? 24 : 6, gpsExpanded ? 54 : 0, gpsExpanded ? 42 : 0);
+  const { scale: s, ox, oy } = fit;
+  const g = canvas.getContext('2d');
+  const key = `${canvas.width}:${canvas.height}:${gpsExpanded}`;
+  let layer = gpsLayers.get(canvas);
+  if (!layer || layer.key !== key) {
+    const image = document.createElement('canvas'); image.width = canvas.width; image.height = canvas.height;
+    const bg = image.getContext('2d'); bg.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bg.fillStyle = '#171d2c'; bg.fillRect(0, 0, w, h);
+    drawCityRoads(bg, MAP, fit, null, gpsExpanded); // city roads only; no per-edge traffic scan
+    layer = { key, image }; gpsLayers.set(canvas, layer);
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(layer.image, 0, 0);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // R7: no congestion line overlays on the GPS either; traffic is cars on the main map.
+  for (const c of S.cars) {
+    if (c.status === 'totaled') continue;
+    ensureCarPos(c); g.fillStyle = MODELS[c.m][4];
+    g.beginPath(); g.arc(c.x * s + ox, c.y * s + oy, gpsExpanded ? 4 : 2.5, 0, 7); g.fill();
+  }
+  if (gpsExpanded) {
+    $('gpsDrivers').innerHTML = S.drivers.map((d) => {
+      const car = S.cars.find(c => c.drv === d.id && c.status !== 'totaled');
+      if (!car) return '';
+      ensureCarPos(car);
+      const left = Math.max(18, Math.min(w - 18, car.x * s + ox));
+      const top = Math.max(58, Math.min(h - 50, car.y * s + oy));
+      return `<button type="button" aria-label="Follow ${d.name}" class="gpsBubble" data-follow="${d.id}" style="left:${left}px;top:${top}px">${personFace(d)}</button>`;
+    }).join('');
+  } else $('gpsDrivers').innerHTML = '';
+  const v = worldView();
+  g.strokeStyle = '#8de6ff'; g.lineWidth = 1;
+  g.strokeRect(v.minX * s + ox, v.minY * s + oy, (v.maxX - v.minX) * s, (v.maxY - v.minY) * s);
+}
+
+function syncBillsTraffic(now) {
+  const next = billsActive(S.bills, now);
+  if (next !== billsTrafficClear) {
+    billsTrafficClear = next;
+    pathCache.clear(); gpsAcc = 1;
+    rebuildAmbient();
+  }
+}
+/**
+ * R7: offline catch-up in time slices (15 wall-minutes of game time per call, ~250 ms of
+ * compute per animation frame) so a long absence — or a 24h ×25 turbo — never freezes
+ * the tab. Same deterministic segments as one big call; the loading screen shows progress.
+ */
+const CATCHUP_SLICE_MS = 15 * 60e3, CATCHUP_FRAME_BUDGET_MS = 250;
+async function catchUpInSlices() {
+  const target = gameNow();
+  ensureRuntime(S, target);
+  const from = S.runtime.at;
+  if (!(target - from > CATCHUP_SLICE_MS)) { applyRuntimeProgress(target, { offline: true }); return; }
+  const el = $('loading');
+  while (S.runtime.at < target) {
+    const t0 = performance.now();
+    while (S.runtime.at < target && performance.now() - t0 < CATCHUP_FRAME_BUDGET_MS) {
+      const before = S.runtime.at;
+      applyRuntimeProgress(Math.min(target, S.runtime.at + CATCHUP_SLICE_MS), { offline: true });
+      if (!(S.runtime.at > before)) { S.runtime.at = target; break; } // never spin
+    }
+    const pct = Math.min(100, Math.round(((S.runtime.at - from) / (target - from)) * 100));
+    if (el) el.textContent = `Catching up on ${fmtDur(target - from)} of Buffalo chaos… ${pct}% (Sal is counting receipts with his thumbs)`;
+    await new Promise((r) => setTimeout(r, 0));
+  }
+}
+function applyRuntimeProgress(now,{offline=false}={}) {
+  if(worldAdvancing)return {advancedMs:0,segments:0};
+  worldAdvancing=true;let result;
+  try{result=advanceRealWorld(S,now,{offline,move:moveCar,tick:updateQuests,setClock:t=>{worldAt=t;}});}
+  finally{worldAt=null;worldOffline=false;worldAdvancing=false;}
+  const finished=tickService(S,now);
+  for(const c of finished){ if(c.drv && c.status==='ok') plan(c); }
+  if(!offline){
+    const rec=S.reports?.items?.[0];
+    if(rec && rec.at===now && !rec._toasted){ rec._toasted=true; toast(`${rec.name}: ${rec.text}`); if(tab==='disputes') renderSheet(); refreshNav(); }
+  }
+  if(worldAssignPending){worldAssignPending=false;assign();}
+  if(worldNeedsSave||(offline&&result.advancedMs>0)||finished.length){worldNeedsSave=false;save();}
+  return result;
+}
+
+async function refreshBillsStatus() {
+  if (billsRefreshBusy || document.hidden) return;
+  billsRefreshBusy = true;
+  nextBillsPollAt = gameNow() + BILLS_POLL_MS;
+  try {
+    const reports = await readBillsPage();
+    const now = gameNow();
+    // Finish the OLD observed schedule first; new observations never back-pay.
+    applyRuntimeProgress(now,{offline:!!document.hidden});
+    S.bills = observeBillsPage(S.bills, reports, now);
+    syncBillsTraffic(now); updateQuests(now); save(); hud();
+  } catch (_) { /* Expiry restores baseline; never assume a game from kickoff/time. */ }
+  finally { billsRefreshBusy = false; }
+}
+
+function step(dt) {
+  S.st.play += dt;
+  const now = gameNow();
+  // Integrate event start/end AND quest boundaries, including long frame gaps.
+  applyRuntimeProgress(now);
+  maybeAiBeeps(now);
+  stepR7(now);
+  updateQuests(now);
+  syncBillsTraffic(now);
+  if (now >= nextBillsPollAt) void refreshBillsStatus();
+  // Routes and payouts already advanced by the shared real-clock runtime above.
+  // follow cam
+  if (followId) {
+    const car = S.cars.find((c) => c.drv === followId);
+    if (car) { ensureCarPos(car); cam.x += (car.x - cam.x) * Math.min(1, dt * 4); cam.y += (car.y - cam.y) * Math.min(1, dt * 4); }
+  }
+  for (let i = S.drops.length - 1; i >= 0; i--) {
+    S.drops[i].age += dt;
+    if (S.drops[i].age > 40) S.drops.splice(i, 1);
+  }
+  floats.forEach((f) => (f.a += dt));
+  floats = floats.filter((f) => f.a < 1);
+  stepTraffic(dt); // continuous per-frame integration; no periodic respawn
+  if (gameNow() > S.appsAt) { rollApps(); if (tab === 'drivers') renderSheet(); }
+  // auto recover timer display only — player must pay
+}
+
+let r7Acc = 0, lastReportSeen = null;
+function stepR7(now) {
+  if (performance.now() - r7Acc < 1000) return;
+  r7Acc = performance.now();
+  const r = tickEvents(S, now, { ratePerMin: rateNow(), hasFleet: S.cars.some((c) => c.drv) });
+  if (r) {
+    sfx(S, 'event');
+    if (r.xp) passXp(r.xp);
+    ensureReports(S, now);
+    const cashTxt = r.cash ? ` (${r.cash > 0 ? '+' : '−'}${fmt(Math.abs(r.cash))})` : '';
+    const payTxt = r.def.payMul !== 1 ? ` · trip pay ×${r.def.payMul} for ${r.def.mins} min` : '';
+    S.reports.items.unshift({ id: 'evt-' + S.events.seq, at: now, kind: 'event', name: r.def.title, text: r.def.text + cashTxt + payTxt, unread: true });
+    S.reports.items = S.reports.items.slice(0, 50); S.reports.unread = (S.reports.unread || 0) + 1;
+    toast(`📣 ${r.def.title}${cashTxt}${payTxt}`);
+    refreshNav(); save();
+  }
+  // Ring for fresh driver call-ins (ocean "am lost" too).
+  const top = S.reports?.items?.[0];
+  if (top && top.id !== lastReportSeen) {
+    if (lastReportSeen !== null && top.kind !== 'event') sfx(S, isAiDriver(top.personId) ? 'robot' : 'callin');
+    lastReportSeen = top.id;
+  }
+  // Shop jobs that finished (stage certification / dealer delivery) — even inside catch-up.
+  let finishedAny = false;
+  for (const c of S.cars) {
+    if (!c.finishedReason) continue;
+    if (c.finishedReason === 'stage') { toast(`⭐ ${carLabel(c)} is certified Stage ${c.stage + 1} · ${STAGES[c.stage].n}. Sal is crying. Happy tears. Probably.`); sfx(S, 'tierUp'); }
+    else if (c.finishedReason === 'dealer') { toast(`🚚 ${carLabel(c)} finally arrived. Sal says the dent was “already there.”`); sfx(S, 'horn'); }
+    delete c.finishedReason; finishedAny = true;
+  }
+  if (finishedAny) { assign(); checkMiles(); save(); if (tab === 'fleet' || tab === 'parts') renderSheet(); }
+  pruneTurbos(S, (S.runtime?.at || now) - 60000);
+  document.body.classList.toggle('turbo-on', !!activeTurbo(S, now));
+  // Boost expiry ping.
+  const b = S.econ?.activeBoost;
+  if (b && now >= b.until && !b.endedToast) { b.endedToast = true; toast(`⏱️ ${BOOSTS[b.id]?.name || 'Boost'} wore off. Drivers crashing (emotionally).`); save(); }
+}
+
+function loop(ts) {
+  if (!running) { requestAnimationFrame(loop); return; }
+  if (document.hidden) { last = ts; requestAnimationFrame(loop); return; }
+  const dt = Math.min(0.25, (ts - (last || ts)) / 1000);
+  last = ts;
+  step(dt);
+  draw();
+  gpsAcc += dt;
+  const need = gpsExpanded ? 0.15 : 1;
+  if (gpsAcc >= need) { gpsAcc = 0; drawGps(); }
+  if ((ts / 300 | 0) !== ((ts - dt * 1000) / 300 | 0)) hud();
+  if ((ts / 5000 | 0) !== ((ts - dt * 1000) / 5000 | 0)) save();
+  requestAnimationFrame(loop);
+}
+
+function turboFlash(mult) {
+  const el = $('turboFx'); if (!el) return;
+  el.dataset.mult = String(mult); el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  el.querySelector('b').textContent = `TURBO ×${mult}`;
+}
+function checkGoalsQuiet() {
+  const done = checkGoals(S, { addXp: (xp) => addPassXp(S, xp, gameNow()) });
+  for (const d of done) earnTokens(S, TOKEN_EARN.goal, 'goal-' + d.goal.id, d.goal.title);
+  if (done.length) setTimeout(() => toast(`🏆 Goal back-pay: ${done.length} goal${done.length > 1 ? 's' : ''} you already earned just paid out.`), 1500);
+}
+function handleR7Click(D) {
+  const now = gameNow();
+  const grant = (rw) => grantReward(S, rw, { addXp: passXp });
+  if (D.crate) {
+    const day = crateDay(), cost = crateCost(day.bought), slot = S.inv.indexOf(null);
+    if (slot < 0) { toast('Parts bin full'); return true; }
+    if (S.cash < cost) return true;
+    S.cash -= cost; S.econ.spent += cost; day.bought++; S.st.cratesOpened = (S.st.cratesOpened || 0) + 1;
+    const part = { k: PTK[(Math.random() * 4) | 0], t: Math.random() < 0.1 ? 1 : 0 };
+    S.inv[slot] = part; S.best = Math.max(S.best || 0, part.t); track('crate', 1); sfx(S, 'wrench');
+    toast(`🗑️ Found a level ${part.t + 1} ${PT[part.k][1]}. Also a raccoon. The raccoon stays.`);
+    checkMiles(); save(); renderSheet(); hud(); return true;
+  }
+  if (D.slot) {
+    const slots = garageSlots(S), cost = slotCost(slots);
+    if (slots >= MAX_SLOTS || S.cash < cost) return true;
+    S.cash -= cost; S.econ.spent += cost; S.econ.slots = slots + 1; track('upgrade', 1); sfx(S, 'upgrade');
+    toast(`🅿️ Spot #${slots + 1} paved. Your neighbor called the city. The city laughed.`);
+    save(); renderSheet(); hud(); return true;
+  }
+  if (D.checkin) {
+    const r = checkIn(S, now);
+    if (r.ok) { const wk = r.streak % 7 === 0 && earnTokens(S, TOKEN_EARN.checkInWeek, 'streak-' + dayKey(now), '7-day streak').ok; if (r.after > r.before) sfx(S, 'tierUp'); else sfx(S, 'cash'); toast(`⏰ Clocked in · ${r.streak}-day streak · +${r.xp} XP${wk ? ` · +${TOKEN_EARN.checkInWeek} 🔥 tokens` : ''}`); }
+    else { sfx(S, 'error'); toast(r.error); }
+    save(); renderSheet(); hud(); refreshNav(); return true;
+  }
+  if (D.task) {
+    const r = claimTask(S, D.task, now, { fleet: liveCars().length, ratePerMin: rateNow() });
+    if (r.ok) { const weekly = String(D.task).startsWith('w-'); const tk = weekly ? TOKEN_EARN.weeklyTask : TOKEN_EARN.dailyTask; earnTokens(S, tk, `task-${weekly ? S.pass.weekly.key : S.pass.daily.key}-${D.task}`, 'task'); sfx(S, r.after > r.before ? 'tierUp' : 'goal'); toast(`✅ Task done · +${r.xp} XP · +${tk} 🔥${r.after > r.before ? ` · Tier ${r.after}!` : ''}`); }
+    else { sfx(S, 'error'); toast(r.error); }
+    save(); renderSheet(); hud(); refreshNav(); return true;
+  }
+  if (D.tier) {
+    const r = claimTier(S, +D.tier, now, { ratePerMin: rateNow(), grant });
+    if (r.ok) { earnTokens(S, TOKEN_EARN.passTier, `tier-${S.pass.seasonId}-${r.tier}`, 'pass tier'); sfx(S, 'tierUp'); toast(`🥯 Tier ${r.tier}: ${r.summary} · +${TOKEN_EARN.passTier} 🔥`); } else { sfx(S, 'error'); toast(r.error); }
+    checkMiles(); save(); renderSheet(); hud(); refreshNav(); return true;
+  }
+  if (D.schmear) {
+    const r = claimBonusSchmear(S, now, { ratePerMin: rateNow(), grant });
+    if (r.ok) { sfx(S, 'bigCash'); toast(`🥯 Bonus schmear: ${r.summary}`); } else toast(r.error);
+    save(); renderSheet(); hud(); refreshNav(); return true;
+  }
+  if (D.boost) {
+    const r = activateBoost(S, D.boost, now);
+    if (r.ok) { sfx(S, 'upgrade'); track('boost', 1); toast(`⚡ ${r.def.name}: ${r.def.joke}`); } else { sfx(S, 'error'); toast(r.error); }
+    save(); renderSheet(); hud(); return true;
+  }
+  if (D.pack) {
+    const T = ensureTokens(S);
+    const r = openPack(S, D.pack, `pack-${T.rolls + 1}-${T.seed}`);
+    if (!r.ok) { sfx(S, 'error'); toast(r.error); return true; }
+    const bits = applyPackReward(S, r.reward);
+    if (Number.isInteger(r.reward.car)) {
+      if (liveCars().length >= garageSlots(S)) S.econ.slots = Math.min(MAX_SLOTS, garageSlots(S) + 1);
+      if (liveCars().length < garageSlots(S)) { const car = newCar(r.reward.car); S.cars.push(car); S.st.carsBought = (S.st.carsBought || 0) + 1; assign(); bits.push(`free ${MODELS[r.reward.car][0]}`); }
+      else { earnTokens(S, r.pack.cost, null, 'lot maxed refund'); bits.push('lot maxed → tokens refunded'); }
+    }
+    sfx(S, ['epic', 'legendary'].includes(r.entry.rarity) ? 'tierUp' : 'bigCash');
+    S.lastPack = { packId: r.pack.id, label: r.entry.label, rarity: r.entry.rarity, bits };
+    toast(`🎁 ${r.pack.name}: ${r.entry.rarity.toUpperCase()} — ${bits.join(' · ')}`);
+    checkMiles(); save(); renderSheet(); hud(); return true;
+  }
+  if (D.bundle) { requestServerVerifiedPurchase(D.bundle).then((r) => toast(r.error || 'Coming soon.')); return true; }
+  if (D.opentokens) { tab = 'tokens'; refreshNav(); renderSheet(); $('sheet').classList.add('open'); return true; }
+  if (D.buyturbo) {
+    const T = ensureTokens(S);
+    const r = buyTurboWithTokens(S, D.buyturbo, `turbo-${T.spent}-${T.seed}-${D.buyturbo}`);
+    if (r.ok) { sfx(S, 'bigCash'); toast(`🔥 ${r.def.name} added to your Locker (Pass tab).`); } else { sfx(S, 'error'); toast(r.error); }
+    save(); renderSheet(); hud(); return true;
+  }
+  if (D.turbo) {
+    applyRuntimeProgress(now); // settle time at the old speed before the scale changes
+    const r = activateTurbo(S, D.turbo, gameNow());
+    if (r.ok) {
+      sfx(S, 'turbo'); turboFlash(r.def.mult);
+      const line = TURBO_REACTIONS[(S.econ.turbos.length + (S.nid || 0)) % TURBO_REACTIONS.length];
+      toast(`🔥 TURBO ×${r.def.mult}! ${line}${r.effective > r.def.mult ? ` (a ×${r.effective} turbo is already running — highest wins)` : ''}`);
+    } else { sfx(S, 'error'); toast(r.error); }
+    save(); renderSheet(); hud(); return true;
+  }
+  if (D.cosmetic) {
+    const r = equipCosmetic(S, D.cosmetic);
+    if (r.ok) { sfx(S, 'tap'); toast(r.def.kind === 'paint' ? (S.cosmetics.paint ? `🎨 Fleet repainted: ${r.def.name}` : '🎨 Back to factory colors (rust)') : (S.cosmetics.title ? `🏷️ You are now “${r.def.name}”` : '🏷️ Title removed. Just a regular hustler.')); }
+    save(); renderSheet(); hud(); return true;
+  }
+  return false;
+}
+
+function victory() {
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = `<div class="box"><h2>👑 Buffalo takeover!</h2><p>You bought out ${RIVAL} (in-game rival).</p><button class="btn g">Keep playing</button></div>`;
+  document.body.appendChild(m);
+  m.querySelector('button').onclick = () => m.remove();
+  save();
+}
+
+function applyOfflineOnBoot() {
+  const now = gameNow();
+  // Quests tick + piecewise stash: reserved quest intervals earn 0; post-completion can earn
+  applyRuntimeProgress(now,{offline:true});
+  updateQuests(now);
+  if (S.stash.amount >= 1) {
+    const m = document.createElement('div');
+    m.className = 'modal';
+    m.innerHTML = `<div class="box"><h2>📦 Overnight stash</h2>
+      <p>Your actual completed trips earned into a capped stash while away. No instant $/90s shortcut.</p>
+      <p><b style="color:#7dff9b">${fmt(S.stash.amount)}</b> waiting · ${(STASH_CAP_MS / 3600e3)}h cap.</p>
+      <p class="muted">Collect to empty the stash so it can fill again. Offline completed trips go here; online completed trips pay cash. Home/sleep/quest time earns nothing.</p>
+      <button class="btn g" id="bootCollect">Collect stash</button>
+      <button class="btn">Later</button></div>`;
+    document.body.appendChild(m);
+    m.querySelector('#bootCollect').onclick = () => { doCollectStash(); m.remove(); };
+    m.querySelectorAll('.btn:not(#bootCollect)').forEach((b) => (b.onclick = () => m.remove()));
+  }
+}
+
+function doCollectStash() {
+  const { collected, stash } = collectStash(S.stash, gameNow());
+  S.stash = stash;
+  S.cash += collected;
+  // Stash money was already counted in lifetime earnings when each offline trip settled.
+  if (collected > 0) { track('collect', 1); sfx(S, 'bigCash'); }
+  toast(collected > 0 ? `Collected ${fmt(collected)} from stash` : 'Stash empty');
+  save(); hud();
+}
+
+function wireUi() {
+  $('nav').onclick = (e) => {
+    const t = e.target.closest('button')?.dataset.t;
+    if (t) { tab = t; selectedPart = null; refreshNav(); renderSheet(); $('sheet').classList.add('open'); }
+  };
+  $('x').onclick = () => { selectedPart = null; $('sheet').classList.remove('open'); };
+  $('home').onclick = () => {
+    followId = null;
+    const p = MAP.nodes[MAP.hq];
+    cam.x = p.x; cam.y = p.y; cam.z = 0.5;
+  };
+  $('collectStash').onclick = doCollectStash;
+  if ($('muteBtn')) $('muteBtn').onclick = () => { const m = toggleMute(S); save(); hud(); if (!m) sfx(S, 'tap'); toast(m ? '🔇 Muted. The robot is sulking.' : '🔊 Sound on. Brace for beeps.'); };
+  if ($('tokenChip')) $('tokenChip').onclick = () => { tab = 'tokens'; refreshNav(); renderSheet(); $('sheet').classList.add('open'); };
+  if ($('passMini')) $('passMini').onclick = () => { tab = 'pass'; refreshNav(); renderSheet(); $('sheet').classList.add('open'); };
+  $('minimapBtn').onclick = (e) => {
+    if (e.target.closest('.gpsBubble')) return;
+    gpsExpanded = !gpsExpanded;
+    $('gpsOverlay').classList.toggle('open', gpsExpanded);
+    $('minimapBtn').classList.toggle('expanded', gpsExpanded);
+    drawGps(true);
+  };
+  $('gpsClose').onclick = () => {
+    gpsExpanded = false;
+    $('gpsOverlay').classList.remove('open');
+    $('minimapBtn').classList.remove('expanded');
+    drawGps(true);
+  };
+  document.addEventListener('click', (e) => {
+    const f = e.target.closest('[data-follow]');
+    if (f) {
+      followId = +f.dataset.follow;
+      gpsExpanded = false;
+      $('gpsOverlay').classList.remove('open');
+      toast('Following driver');
+      renderDriverStrip();
+    }
+  });
+  $('sbody').onclick = (e) => {
+    const b = e.target.closest('button, [data-i]');
+    if (!b || b.disabled) return;
+    const D = b.dataset;
+    if (D.dashcam != null) { applyRuntimeProgress(gameNow());track('dashcam',1);openDashcam(S,D.dashcam,{now:gameNow,beforeAction:()=>applyRuntimeProgress(gameNow()),onChange:()=>{save();hud();}});return; }
+    if (D.shopgrade != null) {
+      const r=unlockShopGrade(S);
+      toast(r.ok?`🔧 Shop ${r.def.label} is open. The tire fire sends its regards.`:(r.error||'Cannot upgrade shop'));
+      if(r.ok){sfx(S,'upgrade');track('upgrade',1);checkMiles();save();renderSheet();hud();refreshNav();}else sfx(S,'error');
+      return;
+    }
+    if (D.shoppassive) {
+      const r=buyPassive(S,D.shoppassive);
+      toast(r.ok?`🔧 ${PASSIVES[D.shoppassive].name} is now level ${r.level}.`:(r.error||'Cannot buy'));
+      if(r.ok){sfx(S,'wrench');track('upgrade',1);save();renderSheet();hud();}else sfx(S,'error');
+      return;
+    }
+    if (D.i != null) { tapInventoryPart(Number(D.i)); return; }
+    if (D.install != null) {
+      const result = installSelectedPart(S, selectedPart, D.install, Number(D.parttoken));
+      finishPartAction(result, result.ok ? `${carLabel(result.car)}: ${PT[result.key][1]} level ${result.level}${stagePartsReady(result.car) ? ` — parts ready for Stage ${result.car.stage + 2}!` : ''}` : ''); return;
+    }
+    if (D.discard != null) {
+      const token = Number(D.discard);
+      if (!selectionCurrent(S, selectedPart, token)) { selectedPart = null; renderSheet(); return; }
+      if (confirm(`Discard level ${selectedPart.t + 1} ${PT[selectedPart.k][1]}? This cannot be undone.`)) {
+        finishPartAction(discardSelectedPart(S, selectedPart, token), 'Part discarded — one slot freed');
+      }
+      return;
+    }
+    if(D.moreapps){rollApps(true);save();renderSheet();return;}
+    if(handleR7Click(D))return;
+    if (D.h) {
+      const a = S.apps.find((x) => x.id === +D.h);
+      const vouch = ensureTokens(S).hireVouchers > 0;
+      if (!a || (!vouch && S.cash < a.fee)) return;
+      if(activeCustomerIds(S).has(a.personId)||hiredPeople(S).has(a.personId)){toast('Already hired or on an active delivery — try another applicant');return;}
+      applyRuntimeProgress(gameNow());
+      if (vouch) { S.tokens.hireVouchers--; toast('🎟️ Cousin Vinny voucher used — hire is free. Vinny “knows a guy.”'); } else S.cash -= a.fee; S.drivers.push(a); S.apps = S.apps.filter((x) => x.id !== a.id); const next=newApp();if(next)S.apps.push(next);reconcileCustomers(S);
+      S.st.hires=(S.st.hires||0)+1;track('hire',1);sfx(S,isAiDriver(a.personId)?'robot':'horn');
+      assign(); if (S.tut === 1) S.tut = 2; toast('Hired ' + a.name); checkMiles(); save(); renderSheet(); hud(); refreshNav();
+    }
+    if (D.f && confirm('Fire this driver?')) {
+      const d = drv(+D.f); if (!d) return;
+      if (driverOnSidequest(S.quests, d.id) || S.cars.some(c => c.drv === d.id && carOnSidequest(S.quests, c.id))) { toast('Driver reserved until sidequest completes'); return; }
+      applyRuntimeProgress(gameNow());
+      S.cash = Math.max(0, S.cash - Math.floor(d.fee * 0.3));
+      S.drivers = S.drivers.filter((x) => x.id !== d.id);
+      assign(); toast('Fired ' + d.name); save(); renderSheet();
+    }
+    if (D.buy != null) {
+      const i = +D.buy, cost = carCost(i);
+      if (!MODELS[i] || !modelUnlocked(S, i)) { sfx(S,'error'); toast(`🔒 Sal won't sell that until shop Grade ${MODEL_UNLOCK_GRADE[i]}.`); return; }
+      if (liveCars().length >= garageSlots(S)) { sfx(S,'error'); toast('🅿️ Lot is full. Pave another spot first.'); return; }
+      if (S.cash < cost) return;
+      applyRuntimeProgress(gameNow());
+      S.cash -= cost; S.econ.spent += cost; const car = newCar(i); S.cars.push(car);
+      S.st.carsBought = (S.st.carsBought || 0) + 1; track('buyCar', 1);
+      const wait = MODEL_DELIVERY_MS[i] || 0;
+      if (wait > 0) {
+        sendToService(S, car, gameNow(), 'dealer'); car.serviceUntil = gameNow() + wait; car.trip = null;
+        toast(`🚚 ${MODELS[i][0]} arrives in ${fmtDur(wait)}. ${DEALER_EXCUSES[car.id % DEALER_EXCUSES.length]}`);
+      } else toast('New ' + MODELS[i][0] + ' — still smells like someone else’s fries.');
+      sfx(S, 'bigCash'); assign();
+      if (S.tut === 0) S.tut = 1; checkMiles(); save(); renderSheet(); hud();
+    }
+    if (D.u) {
+      const c = upCost(D.u);
+      if (S.cash >= c && S.up[D.u] < UPG[D.u].max) { S.cash -= c; S.econ.spent += c; S.up[D.u]++; track('upgrade', 1); sfx(S, 'upgrade'); save(); renderSheet(); hud(); }
+    }
+    if (D.stage) {
+      const c = S.cars.find((x) => x.id === +D.stage);
+      const cost = stageCertCost(c);
+      if (stageReady(c) && S.cash >= cost) {
+        applyRuntimeProgress(gameNow());
+        if (!stageReady(c)) return;
+        selectedPart = null; S.cash -= cost; S.econ.spent += cost;
+        const ms = stageShopMs(c, maintenanceSpeedMul(S));
+        sendToService(S, c, gameNow(), 'stage'); c.serviceUntil = gameNow() + ms; c.pendingStage = c.stage + 1; c.trip = null;
+        S.st.stageUps = (S.st.stageUps || 0) + 1; track('stageUp', 1); sfx(S, 'wrench');
+        toast(`⭐ Sal is certifying Stage ${c.pendingStage + 1}. Back in ${fmtDur(ms)}. He is wearing safety goggles on his forehead.`);
+        assign(); save(); renderSheet(); hud();
+      }
+    }
+    if (D.sell) {
+      const c = S.cars.find((x) => x.id === +D.sell);
+      if (!c || carOnSidequest(S.quests, c.id) || driverOnSidequest(S.quests, c.drv) || c.status === 'impounded' || c.status === 'totaled') return;
+      const value = carAssetValue(c);
+      if (!confirm(`Sell ${carLabel(c)} to Sal for ${fmt(value)}? Sal will “take good care of it.”`)) return;
+      applyRuntimeProgress(gameNow());
+      S.cash += value; S.cars = S.cars.filter((x) => x.id !== c.id); S.st.carsSold = (S.st.carsSold || 0) + 1;
+      sfx(S, 'cash'); toast(`💸 Sold for ${fmt(value)}. Sal already removed the steering wheel for “reasons.”`);
+      assign(); save(); renderSheet(); hud();
+    }
+    if (D.recover) recoverImpound(+D.recover);
+    if (D.salvage) salvageTotaled(+D.salvage);
+    if (D.claim) claimQuest(D.claim);
+    if (D.startq != null) {
+      const qb = questBoard[+D.startq];
+      const sel = document.getElementById('qp' + D.startq)?.value;
+      if (!qb || !sel) return;
+      const [carId, driverId] = sel.split(':').map(Number);
+      startQuest(qb, carId, driverId);
+    }
+    if (D.car) {
+      const c = S.cars.find((x) => x.id === +D.car);
+      if (c) followId = c.drv;
+    }
+  };
+  // map pan
+  const ptrs = new Map();
+  let moved = 0, pinch0 = null;
+  cv().addEventListener('pointerdown', (e) => {
+    cv().setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0;
+    if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()];
+      pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: cam.z };
+    }
+  });
+  cv().addEventListener('pointermove', (e) => {
+    if (!ptrs.has(e.pointerId)) return;
+    const p = ptrs.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1];
+    ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size === 2 && pinch0) {
+      const [a, b] = [...ptrs.values()];
+      cam.z = Math.max(0.15, Math.min(2.5, pinch0.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0.d));
+      moved = 99; return;
+    }
+    moved += Math.abs(dx) + Math.abs(dy);
+    followId = null;
+    cam.x -= dx / cam.z; cam.y -= dy / cam.z;
+  });
+  cv().addEventListener('pointerup', (e) => {
+    ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = null;
+    if (moved < 8) {
+      const r = cv().getBoundingClientRect();
+      const wx = (e.clientX - r.left - VW / 2) / cam.z + cam.x;
+      const wy = (e.clientY - r.top - VH / 2) / cam.z + cam.y;
+      for (let i = S.drops.length - 1; i >= 0; i--) {
+        const d = S.drops[i];
+        if (Math.hypot(d.x - wx, d.y - wy) < 28 / cam.z) {
+          const k = S.inv.indexOf(null);
+          if (k < 0) toast('Parts bin full');
+          else { S.inv[k] = { k: d.k, t: d.t }; S.drops.splice(i, 1); toast('Part collected'); save(); renderSheet(); }
+          return;
+        }
+      }
+    }
+  });
+  cv().addEventListener('wheel', (e) => {
+    e.preventDefault();
+    cam.z = Math.max(0.15, Math.min(2.5, cam.z * (e.deltaY < 0 ? 1.1 : 0.9)));
+  }, { passive: false });
+}
+
+async function boot() {
+  $('loading').textContent = 'Loading Buffalo map…';
+  MAP = await loadMapPack(); // two parts, stitched (js/map-load.mjs)
+  ADJ = buildAdjacency(MAP);
+  EDGE_GRID = buildEdgeGrid(MAP);
+  POI_GRID = buildPoiGrid(MAP.pois);
+  SIGNALS = buildSignals(MAP);
+  ROAD_DECOR = buildRoadDecor(MAP);
+  FOOD_POIS = MAP.pois.filter((p) => p.c === 'food' || p.c === 'cafe' || p.c === 'grocery');
+  S = loadSave();
+  migrateMapFrame(S, MAP); // R8: north-up map pack; mirror old-frame car coordinates once
+  if (!S.bills) S.bills = emptyBillsEvent();
+  ensureShop(S);ensureReports(S,gameNow());ensureEcon(S);ensureEvents(S,gameNow());ensurePass(S,gameNow(),{onReset:(r)=>{for(const n of r.unclaimed)claimTier(S,n,gameNow(),{ratePerMin:0,grant:(rw)=>grantReward(S,rw)});}});ensureAudio(S);ensureTokens(S);ensureTurbo(S);
+  lastReportSeen = S.reports?.items?.[0]?.id ?? '';
+  ensureRuntime(S,gameNow());reconcileCustomers(S);
+  if (!S.apps?.length) rollApps();
+  for (const c of S.cars) {
+    if (c.status == null) c.status = 'ok';
+    if (c.wear == null) c.wear = 0;
+    ensureCarPos(c);
+    // Existing waypoint/edge cursor, waits, customer and receipt survive reload.
+  }
+  await catchUpInSlices();
+  assign();
+  rollQuestBoard();
+  checkGoalsQuiet();
+  save(); // Persist one-time identity/lifecycle migration and selected glamour ID before UI use.
+  const hq = MAP.nodes[MAP.hq];
+  cam.x = hq.x; cam.y = hq.y; cam.z = 0.45;
+  // Dev/QA: ?cam=x,y,z jumps the camera (e.g. to the 190/198 interchange); ?debug=1 exposes read-only state on localhost only (no-op in production).
+  const qs = new URLSearchParams(location.search);
+  if (qs.has('cam')) { const [x, y, z] = qs.get('cam').split(',').map(Number); if (Number.isFinite(x) && Number.isFinite(y)) { cam.x = x; cam.y = y; } if (Number.isFinite(z)) cam.z = Math.max(0.15, Math.min(2.5, z)); }
+  if (qs.has('debug') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) globalThis.__hbh = { get cam() { return cam; }, get amb() { return AMB; }, get S() { return S; }, decor: () => ROAD_DECOR && { signs: ROAD_DECOR.nSigns, shields: ROAD_DECOR.nShields } };
+  $('osmAttr').innerHTML = `<a href="${MAP.attribution.url}" target="_blank" rel="noopener">${MAP.attribution.text}</a>`;
+  $('loading').hidden = true;
+  // #app stays under #title until Play
+  $('app').hidden = false;
+  resize();
+  addEventListener('resize', resize);
+  wireUi();
+  refreshNav(); renderSheet(); hud();
+  applyOfflineOnBoot();
+  syncBillsTraffic(gameNow());
+  void refreshBillsStatus();
+  running = true;
+  last = performance.now();
+  requestAnimationFrame(loop);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {applyRuntimeProgress(gameNow());save();}
+    else { last = performance.now(); applyOfflineOnBoot(); syncBillsTraffic(gameNow()); void refreshBillsStatus(); }
+  });
+}
+
+boot().catch((e) => {
+  console.error(e);
+  $('loading').textContent = 'Failed to load map: ' + e.message;
+});

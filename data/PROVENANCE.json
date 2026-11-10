@@ -1,0 +1,82 @@
+{
+  "title": "Hot Bag Hustle Buffalo map pack",
+  "source": "OpenStreetMap",
+  "copyright": "https://www.openstreetmap.org/copyright",
+  "license": "ODbL 1.0",
+  "method": "Official OSM API 0.6 map (tiled), packed offline",
+  "bbox": {
+    "s": 42.85,
+    "w": -78.9,
+    "n": 42.98,
+    "e": -78.72
+  },
+  "coverageNote": "MVP Buffalo + nearby suburbs as data permits; not exhaustive.",
+  "stats": {
+    "nodes": 63806,
+    "edges": 83473,
+    "pois": 420,
+    "foodish": 262,
+    "alleyEdges": 196,
+    "tiles": 32,
+    "builtAt": "2026-11-06T16:18:57.483Z"
+  },
+  "noBusinessNames": true,
+  "storePresentation": "category sprites only",
+  "packVersion": 2,
+  "enrichment": {
+    "date": "2026-11-10",
+    "method": "Overpass API re-extraction for the same bbox, matched onto the existing node graph (node indices unchanged) by tools/enrich-map.mjs",
+    "overpassQuery": "[out:json][timeout:180];way[\"highway\"~\"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street|service)$\"](42.85,-78.9,42.98,-78.72);out tags geom;",
+    "osmBaseTimestamp": "2026-11-10T07:18:22Z",
+    "waysFetched": 24948,
+    "tagsUsed": [
+      "lanes",
+      "lanes:forward",
+      "lanes:backward",
+      "lanes:both_ways",
+      "oneway",
+      "junction=roundabout",
+      "ref",
+      "bridge",
+      "tunnel",
+      "layer",
+      "lane_markings",
+      "width"
+    ],
+    "matching": "way vertices snapped to pack nodes within 2 m; consecutive matched nodes = one edge; untouched edges inherit from a touching edge with the same class+name+oneway",
+    "oneway": "the pack ow field stays authoritative; lane directions are made consistent with it",
+    "fieldsAdded": {
+      "lf": "lanes a→b",
+      "lb": "lanes b→a",
+      "ct": "centre two-way turn lane",
+      "r": "route ref (first value)",
+      "br": "bridge",
+      "tn": "tunnel",
+      "ly": "layer",
+      "lm": "0 = lane_markings=no",
+      "w": "width (m)"
+    },
+    "stats": {
+      "edgesMatchedOsm": 68259,
+      "edgesChained": 15123,
+      "edgesWithLanes": 21254,
+      "laneDirFixes": 808,
+      "edgesWithRef": 7420,
+      "bridges": 763
+    },
+    "orientationFix": "v1 stored y = +north but the canvas draws +y down, so the city rendered mirrored north/south. v2 stores y = -(lat - origin.lat) * metersPerDeg.lat (yDown: true); bounds minY/maxY swapped; saves are mirrored once on load (js/map-frame.mjs)."
+  },
+  "shipping": {
+    "files": [
+      "data/buffalo-map.part1.json",
+      "data/buffalo-map.part2.json"
+    ],
+    "bytes": [
+      4341638,
+      3958918
+    ],
+    "fullPackBytes": 8300499,
+    "fullPackSha1": "57448d01d2a1558a423e813e321b976897ae311e",
+    "note": "Split by tools/split-map.mjs (part1 = metadata + nodes + POIs + first 40% of edges; part2 = remaining edges, order preserved) to fit the per-file deploy upload limit; js/map-load.mjs stitches and checks the edge count."
+  }
+}

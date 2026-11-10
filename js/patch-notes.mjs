@@ -1,0 +1,50 @@
+/** Patch notes shown from the main menu. Lists only features that ship enabled in this build. */
+import { BUILD_LABEL } from './version.mjs';
+
+export const PATCH_NOTES = Object.freeze({
+  current: Object.freeze({
+    label: BUILD_LABEL,
+    title: 'The “Nobody Phases Through Anybody” Update',
+    items: Object.freeze([
+      '🚧 Traffic fix (the big one): cars no longer drive through each other. Intersections are claimed one movement at a time, so no more six-car sandwiches in Niagara Square. Two cars can never share the same spot, anywhere, ever. Physics has been notified.',
+      '🟥 Don’t-block-the-box: cars wait at the line until there’s room on the other side, so queues stop backing up through intersections and the gridlock is gone. Side streets yield to bigger roads and actually stop at stop signs (Buffalo-style: mostly).',
+      '🧯 Nobody is stuck forever: a car that truly can’t move fades out politely instead of sitting there until the heat death of the universe. New cars only appear in empty road, never on top of somebody, and never pop into view.',
+      '🌆 Realistic traffic: lighter most of the day, a bit thicker on the main roads at rush hour, nothing on Bills game days. It flows. Queues at lights clear on green, like they’re supposed to.',
+      '🎯 Smooth driving: no more teleporting, jittery headings or lane snapping. Cars ease through turns, cars on the I-190 fly over the streets below instead of colliding with them, and zooming out fades the side-street cars away instead of blinking them out.',
+      '🛠️ Fixes: about 11,000 doubled-up road pieces in the map no longer get two cars in the same lane; the two sides of a divided road stop clipping each other; your fleet cars are a bit smaller so they fit their lane, and traffic now sees their actual size and drives around them. Pay and trip times are unchanged.',
+    ]),
+  }),
+  history: Object.freeze([
+    Object.freeze({ title: 'The “Lanes Are Real Now” Update', items: [
+      '🛣️ Roads are drawn from real OpenStreetMap lane data: one-lane side streets, four-lane arterials, and the I-190, Kensington (33) and Scajaquada (198) in proper expressway concrete with route shields. Bridges sit on top. Missing tags are guessed from the road type, the Buffalo way.',
+      '🎨 Lane paint: double yellow down the middle of two-way roads, dashed white between lanes going the same way, solid edge lines on highways, and arrows on one-ways so nobody can say they didn’t know (they will still say it).',
+      '🚸 Posted speed-limit signs when you zoom in. Signs marked “est.” are our best guess where OpenStreetMap didn’t say.',
+      '🚗 Traffic actually drives now: stays in its lane, keeps a following gap, queues at red lights, yields to bigger roads, slows for turns, changes lanes and merges onto the 190 with the confidence of a man who has never signalled.',
+      '💥 Rare fender-benders: a little smoke, a funny popup, and everybody behind slows down to look. Your drivers can get into one too (rarely). They’ll call the Boss, lose a minute or two, and keep the cash. Crashes never cost you money.',
+      '🧭 Fix: the map was upside-down north-to-south. Lake Erie is back on the correct side. Your cars were moved with it.',
+    ] }),
+    Object.freeze({ title: 'The “Sal Got A Calculator” Update', items: [
+      '⏩ Driving now runs at 2× real time. Trips finish twice as fast. Pay per trip did not double, so please stop emailing Sal.',
+      '🔥 Turbo boosters: ×5, ×10 and ×25 driving speed, 1-hour or 24-hour, on the real clock. Speed lines, flames, a whoosh, and drivers reporting that their eyebrows left. Highest turbo wins; no stacking. Turbo drivers also catch the green wave (shorter red-light holds). Tires still wear per trip, so Sal sees you more.',
+      '🎁 Hot Tokens + booster packs with the odds printed right on the bag. Earn tokens from tasks, pass tiers, goals and streaks. Everyone gets a 20-token launch gift.',
+      '🥯 Bagel Pass Season 1 · Everything Bagel: 30 free tiers, daily + weekly tasks, clock-in streaks. No real money. The mystery seed remains unexplained.',
+      '📣 Random Events with a monthly rotation: wing shortages, Turkey Trot closures, raccoon unions, and a pothole that ate a guy’s Tuesday.',
+      '📈 Steep progression: early cars come in minutes, late ones cost days. New: garage lot spots, stage certification with real shop time, junkyard parts crates, selling cars to Sal, a Stretch Limo (hot tub, cold) and an Armored Wing Truck.',
+      '🏆 35-step goal ladder with cash, XP, boosts, paint jobs and titles like “Duke of Delaware Ave.” Goals you already earned pay out on first load.',
+      '📊 Stats panel: total wealth, $/min, lifetime cash, miles, fleet value, missions and more.',
+      '🚦 Traffic lights at major intersections, on a wall-clock cycle. Your drivers stop at reds (ETAs include it). Most of them.',
+      '🚗 Traffic is now actual cars — bumper-to-bumper in jams, sparse when clear — instead of jumpy colored lines. Fleet and traffic got real sprites: windows, wheels, headlights, taillights.',
+      '🛠️ Fixes: cars stuck in a dead end get towed home; cars leaving Sal’s shop while you’re away go back to work; long absences catch up with a progress bar instead of freezing; offline stash no longer double-counts lifetime cash.',
+      '🎨 New gritty 716 look: asphalt, hazard tape, receipt-paper call-ins, a cash-register LED. Synthesized sound effects with a mute button (🔊 top right).',
+    ] }),
+    Object.freeze({ title: 'The Robot Has Hands Update', items: ['🤖 UNIT-82B, an autonomous AI driver: robot arm yanks the wheel, beeps, trash-talks traffic, and throws a water bottle at passengers on dashcam.', '🧑‍🎨 300 hand-sorted derpy/perfect/uncanny character portraits.'] }),
+    Object.freeze({ title: 'The Chaos Update', items: ['😂 Comedy everywhere: complaints, compliments, GPS quips, dashcam antics.', '🔧 Sal’s ghetto mechanic shop with gated grades and cheap wrenches.', '📞 Drivers call the boss with reports nobody asked for.', '🌊 One driver occasionally gets lost at sea and says only: “am lost.”', '🐢 Traffic lag fix: traffic only drawn where it matters.'] }),
+    Object.freeze({ title: 'The Actually Buffalo Update', items: ['🗺️ Real Buffalo streets from OpenStreetMap, real-time trips, NY-clock driver shifts, Bills game-day boost.'] }),
+  ]),
+});
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const PATCH_NOTES_HTML = `<h2>📜 Patch notes</h2><div class="muted">${esc(PATCH_NOTES.current.label)}</div>
+<h3>${esc(PATCH_NOTES.current.title)}</h3><ul>${PATCH_NOTES.current.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>
+<h3>Earlier on Hot Bag Hustle</h3>${PATCH_NOTES.history.map((h) => `<p><b>${esc(h.title)}</b></p><ul>${h.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}
+<p class="muted">Known issue: Sal.</p>`;
