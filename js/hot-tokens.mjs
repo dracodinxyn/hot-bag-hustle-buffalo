@@ -64,7 +64,7 @@ export const PACKS = Object.freeze({
       R('a-cosmetic', 'Random paint or title', 13, { cosmetic: 'any' }, 'rare'),
       R('a-vinny', 'Rare driver: Cousin Vinny voucher (next hire free)', 10, { hireVoucher: 1 }, 'epic'),
       R('a-turbo25', 'Turbo ×25 · 1 hour', 8, { turbo: 'x25-1h' }, 'epic'),
-      R('a-car', 'Rare car: free Sport Coupe (+ lot spot if full)', 6, { car: 4 }, 'legendary'),
+      R('a-car', 'Rare car: Teslo Roadstar (+ lot spot if full)', 6, { car: 8 }, 'legendary'),
       R('a-turbo10d', 'Turbo ×10 · 24 hours', 3, { turbo: 'x10-24h' }, 'legendary'),
       R('a-tipjar', 'Small cash boost: Tip Jar Glow-Up (+10% pay, 30m)', 2, { boost: 'tip-jar' }, 'rare'),
       R('a-turbo25d', 'Turbo ×25 · 24 hours', 1, { turbo: 'x25-24h' }, 'legendary'),

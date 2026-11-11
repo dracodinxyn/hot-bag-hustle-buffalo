@@ -4,10 +4,10 @@
  * Body shape, cabin, windshield/rear glass, wheels, head/tail lights, mirrors,
  * plus per-kind details (pickup bed, bus windows, stripes, spoiler, rivets).
  */
-export const PLAYER_KINDS = Object.freeze(['hatch', 'sedan', 'van', 'muscle', 'sport', 'exec', 'limo', 'armored']);
+export const PLAYER_KINDS = Object.freeze(['hatch', 'sedan', 'van', 'muscle', 'sport', 'exec', 'limo', 'armored', 'roadstar']);
 const DIM = Object.freeze({
   hatch: [20, 10], sedan: [23, 10.5], van: [25, 12], pickup: [25, 11.5], bus: [40, 13],
-  muscle: [24, 11], sport: [24, 10.5], exec: [27, 11], limo: [36, 11], armored: [32, 14],
+  muscle: [24, 11], sport: [24, 10.5], exec: [27, 11], limo: [36, 11], armored: [32, 14], roadstar: [24, 9],
 });
 
 function rr(c, x, y, w, h, r) {
@@ -68,6 +68,12 @@ export function drawCarSprite(c, o) {
   if (o.kind === 'sport') { c.fillStyle = shade(color, 0.5); c.fillRect(-L / 2 - 1, -W / 2, 2, W); }
   if (o.kind === 'armored') { c.fillStyle = '#222'; for (let x = -L / 2 + 3; x < L / 2 - 3; x += 4) { c.fillRect(x, -W / 2 + 0.6, 0.9, 0.9); c.fillRect(x, W / 2 - 1.5, 0.9, 0.9); } }
   if (o.kind === 'limo') { c.fillStyle = '#9fd3ff55'; c.fillRect(-L * 0.1, -2, 6, 4); }
+  if (o.kind === 'roadstar') {
+    // sleek low roadster + twin rocket boosters (no wordmark)
+    c.fillStyle = shade(color, 0.45); c.fillRect(-L / 2 - 0.6, -W / 2 + 1.2, 2.2, W - 2.4); // nose stripe, not a logo
+    c.fillStyle = '#3a3a3a';
+    for (const sy of [-1, 1]) { c.fillRect(-L / 2 - 3.2, sy * (W * 0.28) - 1.1, 3.4, 2.2); c.fillStyle = '#ff7a18'; c.beginPath(); c.moveTo(-L / 2 - 3.2, sy * (W * 0.28) - 1.1); c.lineTo(-L / 2 - 6.5, sy * (W * 0.28)); c.lineTo(-L / 2 - 3.2, sy * (W * 0.28) + 1.1); c.fill(); c.fillStyle = '#3a3a3a'; }
+  }
   // mirrors
   c.fillStyle = shade(color, 0.6); c.fillRect(L * 0.12, -W / 2 - 1.1, 1.6, 1.1); c.fillRect(L * 0.12, W / 2, 1.6, 1.1);
   // lights

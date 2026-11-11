@@ -2,7 +2,7 @@
  * Hot Bag Hustle — Buffalo OSM build (MVP)
  * Map data © OpenStreetMap contributors, ODbL.
  */
-import { MODELS, STAGES, START_CASH, hireFee, tripNet, TICKET_FINE, IMPOUND_FEE, TOTALED_SALVAGE_FRAC } from './economy.mjs';
+import { MODELS, STAGES, START_CASH, hireFee, tripNet, TICKET_FINE, IMPOUND_FEE, TOTALED_SALVAGE_FRAC, isCrateOnlyModel } from './economy.mjs';
 import { loadSave, writeSave, freshSave } from './save.mjs';
 import { accountOfflineStash, collectStash, stashFull, STASH_CAP_MS } from './offline-stash.mjs';
 import { buildAdjacency, astar, edgeCongestion, nearestNode, THREE_BLOCKS_M } from './graph.mjs';
@@ -30,7 +30,7 @@ import { createAmbient, stepAmbient, ambientPose, carGrade, viewBox, VIEW_MARGIN
 import { buildRoadDecor, drawRoads, drawShields, drawSpeedSigns } from './road-render.mjs';
 import { drawMapColor } from './map-color.mjs';
 import { drawMedians } from './highway.mjs';
-import { loadingTip, loadInsideJokes, drawNeighborhoodLabels } from './buffalo-flavor.mjs';
+import { loadingTip, loadInsideJokes, drawNeighborhoodLabels, roadstarLine } from './buffalo-flavor.mjs';
 import { placeFlipsCorner, drawFlipsCorner, stepFlipsCorner, flipBoostMul, FLIPS_TOAST } from './flips-corner.mjs';
 import { laneOffset, lanesFor, rightNormal, rank } from './roads.mjs';
 import { fleetCrashPlan, fleetCrashReport } from './collisions.mjs';
@@ -750,7 +750,7 @@ function renderSheet() {
       `<h3>Applicants · 300-person pool</h3><p class="muted">6 at a time; hired and active customers excluded. Next shift shown in NY time.</p><button class="btn sm" data-moreapps="1">Next 6 applicants</button>` + apps.map((d) => drvCard(d, false)).join('');
   } else if (tab === 'fleet') {
     b.innerHTML = yardHtml() + upgradesHtml() + lotCardHtml() +
-      `<h3 class="sect">Sal’s used car lot</h3>` + MODELS.map((m, i) => carShopCardHtml(m, i)).join('') +
+      `<h3 class="sect">Sal’s used car lot</h3>` + MODELS.map((m, i) => isCrateOnlyModel(i) ? '' : carShopCardHtml(m, i)).join('') +
       `<h3 class="sect">Your cars · details</h3>` + S.cars.map((c) => {
       let extra = '';
       if (c.status === 'impounded') extra = `<button class="btn sm g" data-recover="${c.id}">Recover impound</button>`;
@@ -804,7 +804,7 @@ function renderSheet() {
 }
 
 
-const CAR_ICON = ['🚙', '🚗', '🚐', '🏎️', '🚘', '🚖', '🚌', '🚚'];
+const CAR_ICON = ['🚙', '🚗', '🚐', '🏎️', '🚘', '🚖', '🚌', '🚚', '🚀'];
 /** Merge yard: tap a car, then tap its identical twin (or drag one onto the other) to merge. */
 function yardHtml() {
   const cars = liveCars();
@@ -1411,7 +1411,10 @@ function handleR7Click(D) {
     const bits = applyPackReward(S, r.reward);
     if (Number.isInteger(r.reward.car)) {
       if (liveCars().length >= garageSlots(S)) S.econ.slots = Math.min(MAX_SLOTS, garageSlots(S) + 1);
-      if (liveCars().length < garageSlots(S)) { const car = newCar(r.reward.car); S.cars.push(car); S.st.carsBought = (S.st.carsBought || 0) + 1; assign(); bits.push(`free ${MODELS[r.reward.car][0]}`); }
+      if (liveCars().length < garageSlots(S)) {
+        const car = newCar(r.reward.car); S.cars.push(car); S.st.carsBought = (S.st.carsBought || 0) + 1; assign(); bits.push(`free ${MODELS[r.reward.car][0]}`);
+        if (r.reward.car === 8) phoneMsg('roadstar', 'deb', roadstarLine(S.nid), PRIO.nudge, { kind: 'ok', label: '🚀 Whoa' }, { cooldownMs: 0 });
+      }
       else { earnTokens(S, r.pack.cost, null, 'lot maxed refund'); bits.push('lot maxed → tokens refunded'); }
     }
     sfx(S, ['epic', 'legendary'].includes(r.entry.rarity) ? 'tierUp' : 'bigCash');

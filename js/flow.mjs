@@ -11,7 +11,7 @@
  *  - One garage spot and one driver are freed. Resale value is capped by what you paid
  *    (car.basis), so buy → merge → sell is never a money printer.
  */
-import { MODELS, MERGE_STAR_PAY } from './economy.mjs';
+import { MODELS, MERGE_STAR_PAY, isCrateOnlyModel } from './economy.mjs';
 import { modelUnlocked, MODEL_UNLOCK_GRADE, MODEL_DELIVERY_MS, UPGRADES, upgradeCost, carCostFor, garageSlots, stagePartsReady, stageCertCost } from './progression.mjs';
 import { carOnSidequest, driverOnSidequest } from './quests-wallclock.mjs';
 import { driverActivity } from './real-runtime.mjs';
@@ -69,7 +69,7 @@ export function mergeStarsOf(c) { return Math.max(0, (c?.ms) | 0); }
 /** Is this car available to be merged right now? */
 export function carMergeable(S, c) {
   if (!c || c.status !== 'ok' || c.disabled || c.pendingStage != null) return false;
-  if ((c.m | 0) >= MODELS.length - 1) return false;
+  if ((c.m | 0) >= MODELS.length - 1 || isCrateOnlyModel((c.m | 0) + 1)) return false;
   if (carOnSidequest(S.quests, c.id) || (c.drv != null && driverOnSidequest(S.quests, c.drv))) return false;
   return true;
 }

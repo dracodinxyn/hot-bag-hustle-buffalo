@@ -8,7 +8,7 @@
  *
  * Everything here is pure so node --test can check the curve.
  */
-import { MODELS, STAGES, tripNet } from './economy.mjs';
+import { MODELS, STAGES, tripNet, isCrateOnlyModel } from './economy.mjs';
 import { BASE_SPEED_SCALE } from './turbo.mjs';
 
 export const PROGRESSION_V = 1;
@@ -25,9 +25,9 @@ export const CAR_REPEAT_GROWTH = 1.09; // each extra copy of the same model
 export const FLEET_SIZE_GROWTH = 1.035; // every car you own makes Sal's "paperwork fee" worse
 
 /** Shop grade needed before a model can be bought (index-aligned with MODELS). */
-export const MODEL_UNLOCK_GRADE = Object.freeze([0, 0, 0, 0, 1, 2, 3, 4]);
+export const MODEL_UNLOCK_GRADE = Object.freeze([0, 0, 0, 0, 1, 2, 3, 4, 99]);
 /** Real-time dealer wait (ms) before a new car can start working. */
-export const MODEL_DELIVERY_MS = Object.freeze([0, 0, 60e3, 5 * 60e3, 30 * 60e3, 2 * 3600e3, 6 * 3600e3, 12 * 3600e3]);
+export const MODEL_DELIVERY_MS = Object.freeze([0, 0, 60e3, 5 * 60e3, 30 * 60e3, 2 * 3600e3, 6 * 3600e3, 12 * 3600e3, 0]);
 export const DEALER_EXCUSES = Object.freeze([
   'Sal is driving it over from Cheektowaga. Sal stops for every garage sale.',
   'The car is “being detailed.” A raccoon is living in it and has rights.',
@@ -38,6 +38,7 @@ export const DEALER_EXCUSES = Object.freeze([
 ]);
 
 export function modelUnlocked(S, i) {
+  if (isCrateOnlyModel(i)) return false;
   const need = MODEL_UNLOCK_GRADE[i] ?? 0;
   return ((S?.shop?.grade) | 0) >= need;
 }
@@ -174,6 +175,7 @@ export function simulateCurve({ maxMinutes = 60 * 24 * 400, startCash = 7000, go
     const opts = [];
     if (grade < 4 && gateMet(grade + 1)) opts.push({ kind: 'grade', cost: shopCosts[grade], gain: Infinity, parts: 0 });
     for (let i = 0; i < MODELS.length; i++) {
+      if (isCrateOnlyModel(i)) continue;
       if ((MODEL_UNLOCK_GRADE[i] || 0) > grade) continue;
       let cost = carPrice(i, cars.filter((c) => c.m === i).length, cars.length) + hireFeeCurve(drivers, 0.5);
       if (cars.length >= slots) { if (slots >= MAX_SLOTS) continue; cost += slotCost(slots); }

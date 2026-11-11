@@ -6,6 +6,7 @@ export const PATCH_NOTES = Object.freeze({
     label: BUILD_LABEL,
     title: 'The “Mom Bought You A Car” Update',
     items: Object.freeze([
+      '🚀 Teslo Roadstar: the rare crate car is a low red electric roadster with rocket boosters and a parody name (no Tesla marks). It is crate-only — Sal will not sell you one, and you cannot merge into it. Deb: “was that a car or a rocket?? it went OVER the 33 bus.”',
       '🦬 Buffalo flavor pass: neighborhood names on the map, loading tips, phone texts, lake-effect “it’s not even that bad,” pop not soda, the 190 / the 33 / the Kensington, fish fry Fridays, and a little more 716 in the random events. If a bigger joke table shows up later, it drops right in.',
       '💛 Flip’s Corner: a little painted sign at Bailey and Broadway. When your car rolls past, a friendly honk, a wave, and +5% hustle for a minute. Flip says keep hustling.',
       '🏠 HQ moved out of Niagara Square: Mom rented a garage in the Old First Ward, next to the grain elevators. It smells like Cheerios. You’re welcome. Cars that were parked at City Hall get towed over (for free) the next time you clock in.',

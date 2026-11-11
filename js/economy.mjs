@@ -23,7 +23,12 @@ export const MODELS = [
   ['Executive', 850000, 28, 310, '#ffffff', 28],
   ['Stretch Limo (hot tub, cold)', 4200000, 26, 440, '#1d1d1d', 34],
   ['Armored Wing Truck', 21000000, 24, 630, '#ff7a1a', 36],
+  ['Teslo Roadstar', 0, 38, 280, '#e10600', 22], // crate-only; do not insert mid-list (save model indices)
 ];
+
+export const CRATE_ONLY_MODELS = Object.freeze(new Set([8]));
+export function isCrateOnlyModel(i) { return CRATE_ONLY_MODELS.has(i | 0); }
+
 
 export const STAGES = [
   { n: 'Food delivery', m: 1, ic: '🛍️' },
