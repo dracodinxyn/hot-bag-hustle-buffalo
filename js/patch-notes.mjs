@@ -6,6 +6,7 @@ export const PATCH_NOTES = Object.freeze({
     label: BUILD_LABEL,
     title: 'The “Mom Bought You A Car” Update',
     items: Object.freeze([
+      '🎯 Deliveries go to actual customers now: drop-offs are real neighbourhood streets in the connected city, never a silent fallback to HQ (that was happening a third of the time). Stores rotate instead of looping the same wing joint, and cars that somehow leave the road get snapped back onto it before they need a tow.',
       '🗺️ Map polish: streets no longer stop mid-block — gaps are joined, edges run to the city line, and leftover dead-ends get a proper cul-de-sac bulb. The I-190 (and the 33 / 198 / 90) is 3 lanes each way with a grassy concrete median, not a mystery 2-then-4. Buffalo got color: parks, Lake Erie, the river, and neighbourhood-tinted blocks. Roads, cars and bags still read on top.',
       '🚙 Fast start: new players begin with Mom’s old Hatchback (smells like pierogi) and one tap hires a driver who is actually on shift. The first few orders are short hops, and Mom’s energy drink runs driving ×5 for your first 5 minutes. First bag lands in seconds, not minutes.',
       '📱 The Boss Phone: Mom, Deb from dispatch, Sal and Nonna text you what to do next, one button each. It only buzzes for urgent stuff (impounds, rush-hour bonuses, finished sidequests, a full stash, mergeable cars). Skip anything. Escape closes it.',

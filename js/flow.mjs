@@ -240,7 +240,7 @@ export function quickActions(S, ctx = {}, max = 3) {
  * Fast start: a drop-off node reachable by road a short hop from `fromNode` (crow distance
  * minD..maxD). Bounded BFS over the road graph, so it always finds a connected node quickly.
  */
-export function nearbyDropNode(MAP, ADJ, fromNode, { minD = 80, maxD = ROOKIE_DROP_MAX_M, rnd = Math.random, limit = 4000 } = {}) {
+export function nearbyDropNode(MAP, ADJ, fromNode, { minD = 80, maxD = ROOKIE_DROP_MAX_M, rnd = Math.random, limit = 4000, ok = null } = {}) {
   const o = MAP.nodes[fromNode]; if (!o) return null;
   const seen = new Set([fromNode]), q = [fromNode], cand = [];
   for (let h = 0; h < q.length && seen.size < limit; h++) {
@@ -250,7 +250,7 @@ export function nearbyDropNode(MAP, ADJ, fromNode, { minD = 80, maxD = ROOKIE_DR
       const n = MAP.nodes[to], d = Math.hypot(n.x - o.x, n.y - o.y);
       if (d > maxD * 1.6) continue; // don't wander off
       q.push(to);
-      if (d >= minD && d <= maxD) cand.push(to);
+      if (d >= minD && d <= maxD && (!ok || ok(to))) cand.push(to);
     }
   }
   return cand.length ? cand[Math.floor(rnd() * cand.length) % cand.length] : null;

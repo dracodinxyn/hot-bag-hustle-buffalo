@@ -8,6 +8,7 @@
 import { connectMap } from './map-connect.mjs';
 import { installHighwayLayout } from './highway.mjs';
 import { buildMapColor } from './map-color.mjs';
+import { installRoutable } from './routable.mjs';
 
 export const MAP_PARTS = Object.freeze(['./data/buffalo-map.part1.json', './data/buffalo-map.part2.json']);
 
@@ -44,6 +45,7 @@ export function polishMap(map) {
   map.connect = connectMap(map);
   map.highway = installHighwayLayout(map);
   map.color = buildMapColor(map);
+  installRoutable(map);
   map._polished = true;
   return map;
 }

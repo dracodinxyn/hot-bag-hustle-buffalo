@@ -34,6 +34,7 @@ import { laneOffset, lanesFor, rightNormal, rank } from './roads.mjs';
 import { fleetCrashPlan, fleetCrashReport } from './collisions.mjs';
 import { migrateMapFrame } from './map-frame.mjs';
 import { loadMapPack, polishMap } from './map-load.mjs';
+import { randomDropNode as pickDropNode, pickFoodNear as pickFoodPoi, poiNode, snapToMain, pickupDropPath, foodKey } from './routable.mjs';
 import { buildSignals, signalState, edgeAxis, proceedAt } from './signals.mjs';
 import { drawCarSprite, PLAYER_KINDS, carDims } from './car-sprites.mjs';
 import { speedScaleAt, BASE_SPEED_SCALE, TURBOS, TURBO_TOKEN_PRICE, TURBO_REACTIONS, ensureTurbo, grantTurbo, activateTurbo, activeTurbo, pruneTurbos, turboMultAt } from './turbo.mjs';
@@ -158,9 +159,19 @@ function congAt(ei) {
 
 function routeTo(c, targetNode, opts = {}) {
   ensureCarPos(c);
+  if (MAP.routable && Number.isInteger(c.node) && !MAP.routable.inMain[c.node]) {
+    const snapped = snapToMain(MAP, c.node);
+    const p = MAP.nodes[snapped];
+    c.node = snapped; c.x = p.x; c.y = p.y; c.path = null; c.edgePath = null; c.wp = []; c.pathI = 0;
+  }
   const previous=c.node??nearestNode(MAP,c.x,c.y),next=c.path?.[(c.pathI||0)+1];
   const prefix=Number.isInteger(next)&&Math.hypot(c.x-MAP.nodes[previous].x,c.y-MAP.nodes[previous].y)>.01&&Number.isInteger(c.edgePath?.[c.pathI||0])?{from:previous,next,edge:c.edgePath[c.pathI||0]}:null;
-  const from=prefix?prefix.next:previous;
+  let from=prefix?prefix.next:previous;
+  if (MAP.routable && Number.isInteger(from) && !MAP.routable.inMain[from]) {
+    from = snapToMain(MAP, from);
+    const p = MAP.nodes[from];
+    c.node = from; c.x = p.x; c.y = p.y;
+  }
   const key = `${from}>${targetNode}|${Math.floor(S.st.play / 45)}|${opts.preferAlleys ? 1 : 0}`;
   let res = pathCache.get(key);
   if (!res) {
@@ -184,6 +195,8 @@ function routeTo(c, targetNode, opts = {}) {
     c.routeFails = (c.routeFails || 0) + 1;
     if (c.routeFails >= 2 && c.node !== MAP.hq) {
       placeCarAtHQ(c); c.pathI = 0; c.routeFails = 0;
+      if (MAP.routable) MAP.routable.towCount = (MAP.routable.towCount || 0) + 1;
+      if (S?.st) S.st.tows = (S.st.tows || 0) + 1;
       addLog(`🛻 ${carLabel(c)} found a dead end that wasn't on any map. Sal towed it back to HQ for a "small fee" (free, he forgot to charge).`);
     }
     c.st = 'idle'; c.wp = []; return false;
@@ -219,7 +232,8 @@ function tripETA(c,at=gameNow()) {
  const pi=c.pathI||0;
  leg((c.edgePath||[]).slice(pi),(c.path||[]).slice(pi),c.x,c.y,c.wp||[]);
  if(c.st==='toPick'||c.st==='wait'){
-  const future=astar(MAP,ADJ,c.pickNode,c.dropNode,{congestionAt:congAt,maxExpanded:5000});
+  let future=c.trip.pdPath;
+  if(!future){future=pickupDropPath(MAP,c.pickNode,c.dropNode,ADJ);if(future)c.trip.pdPath=future;}
   if(future){const n0=MAP.nodes[c.pickNode];if(c.st==='toPick')t+=20*Math.pow(.88,S.up.load)*activeBoostWaitMul(S,at)/scale*1000;leg(future.edges,future.path,n0.x,n0.y,future.path.slice(1).map(ni=>[MAP.nodes[ni].x,MAP.nodes[ni].y,ni]));}
  }
  if(c.st!=='dropWait')t+=10*activeBoostWaitMul(S,at)/scale*1000;
@@ -228,9 +242,10 @@ function tripETA(c,at=gameNow()) {
 
 const FOOD_NODE = new Map();
 function foodNode(food) {
+  if (Number.isInteger(food?.node)) return food.node;
   const k = food.x + ',' + food.y;
   let n = FOOD_NODE.get(k);
-  if (n == null) { n = nearestNode(MAP, food.x, food.y); FOOD_NODE.set(k, n); }
+  if (n == null) { n = poiNode(MAP, food); FOOD_NODE.set(k, n); }
   return n;
 }
 /** Wall time a fleet car may leave signal `ni`. Turbo = "green wave": the red hold shrinks by the
@@ -240,25 +255,11 @@ function signalGo(ni, ei, at) {
   if (!(go > at)) return at;
   return at + (go - at) / turboMultAt(S, at);
 }
-function pickFoodNear(x, y) {
-  let best = null, bd = Infinity;
-  for (const p of FOOD_POIS) {
-    const d = Math.hypot(p.x - x, p.y - y);
-    if (d < bd) { bd = d; best = p; }
-  }
-  return best;
+function pickFoodNear(x, y, car) {
+  return pickFoodPoi(FOOD_POIS, x, y, { avoid: car?.lastStore });
 }
-function randomDropNode(nearX, nearY) {
-  // generic road node near area — not a real home address
-  let best = MAP.hq, bd = Infinity;
-  const samples = 40;
-  for (let i = 0; i < samples; i++) {
-    const ni = (Math.random() * MAP.nodes.length) | 0;
-    const n = MAP.nodes[ni];
-    const d = Math.hypot(n.x - nearX, n.y - nearY);
-    if (d > 80 && d < 1200 && d < bd) { bd = d; best = ni; }
-  }
-  return best;
+function randomDropNode(nearX, nearY, opts) {
+  return pickDropNode(MAP, nearX, nearY, opts);
 }
 
 function plan(c) {
@@ -268,19 +269,22 @@ function plan(c) {
   if(!customers.length){c.st='idle';c.wp=[];c.trip=null;return;}
   const customer=customers[(S.runtime.seq+Number(c.id))%customers.length];
   ensureCarPos(c);
-  const food = pickFoodNear(c.x, c.y);
+  const food = pickFoodNear(c.x, c.y, c);
   if (c.stage >= 1) {
-    c.pickNode = randomDropNode(c.x, c.y);
-    c.dropNode = randomDropNode(MAP.nodes[c.pickNode].x, MAP.nodes[c.pickNode].y);
+    c.pickNode = randomDropNode(c.x, c.y, { from: c.node });
+    c.dropNode = randomDropNode(MAP.nodes[c.pickNode].x, MAP.nodes[c.pickNode].y, { from: c.pickNode, exclude: [c.pickNode] });
   } else {
     if (!food) { c.st = 'idle'; return; }
-    c.pickNode = foodNode(food); // R7 perf: memoized (was a 63k-node scan per trip)
+    c.pickNode = foodNode(food);
+    c.lastStore = foodKey(food);
     // 0.8.0 fast start: the first few bags are short hops next to the restaurant.
-    const rookie = isRookieTrip(S) ? nearbyDropNode(MAP, ADJ, c.pickNode) : null;
-    c.dropNode = rookie ?? randomDropNode(food.x, food.y);
+    const dropOk = MAP.routable ? (i) => MAP.routable.isDrop[i] && i !== MAP.hq && i !== c.pickNode : null;
+    const rookie = isRookieTrip(S) ? nearbyDropNode(MAP, ADJ, c.pickNode, { ok: dropOk }) : null;
+    c.dropNode = rookie ?? randomDropNode(food.x, food.y, { from: c.pickNode, exclude: [c.pickNode] });
   }
   c.st = 'toPick'; c.carry = false; c.tripKm = 0;
   c.trip={id:'rt'+(++S.runtime.seq)+'-'+c.id,driverId:c.drv,customerId:customer.id,kind:c.stage>=1?'passenger':'food',startedAt:gameNow(),phase:'toPick',settled:false,distanceM:0,expectedAt:gameNow()+30*60000};
+  c.trip.pdPath = pickupDropPath(MAP, c.pickNode, c.dropNode, ADJ);
   const preferAlleys = S.up.load >= 3; // mild preference unlock later — drivers with high risk prefer alleys more in move
   routeTo(c, c.pickNode, { preferAlleys: (drv(c.drv)?.risk || 0) > 0.55 });
   c.trip.etaSeconds=tripETA(c);c.trip.expectedAt=gameNow()+(c.trip.etaSeconds*1.5+300)*1000;

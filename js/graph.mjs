@@ -1,3 +1,4 @@
+import { nearestFromGrid } from './spatial.mjs';
 /**
  * Road graph helpers: adjacency, A* routing, congestion costs, alley flags.
  * threeBlocksM ≈ 240 (documented ~80m city block × 3).
@@ -126,13 +127,99 @@ export function astar(map, adj, from, to, opts = {}) {
   return { path, edges, cost: gScore[to], expanded };
 }
 
-export function nearestNode(map, x, y) {
-  let best = 0, bd = Infinity;
+function resolveOk(map, opts = {}) {
+  if (typeof opts.ok === 'function') return opts.ok;
+  const R = map.routable;
+  if (!R) return null;
+  if (opts.filter === 'drop') return (i) => R.isDrop[i];
+  if (opts.local && opts.main !== false) return (i) => R.isDrop[i];
+  if (opts.local) return (i) => R.isLocal[i];
+  if (opts.main !== false && R.inMain) return (i) => R.inMain[i];
+  return null;
+}
+
+/**
+ * Nearest node to (x,y). After installRoutable(), uses the node grid and, by
+ * default, prefers the main one-way-aware SCC so POIs, HQ, cars and drops snap
+ * onto the driveable city rather than a freeway stub. Pass `{main:false}` for
+ * an unfiltered geometric nearest (tests / debug). O(N) fallback if no grid.
+ */
+export function nearestNode(map, x, y, opts = {}) {
+  const ok = resolveOk(map, opts);
+  const ng = opts.grid || map.nodeGrid;
+  if (ng) {
+    let hit = nearestFromGrid(map, ng, x, y, { ok, maxR: opts.maxR || 4000 });
+    if (hit < 0) hit = nearestFromGrid(map, ng, x, y, { ok, maxR: opts.maxR2 || 40000 });
+    if (hit >= 0) return hit;
+  }
+  let best = -1, bd = Infinity;
   for (let i = 0; i < map.nodes.length; i++) {
+    if (ok && !ok(i)) continue;
     const d = Math.hypot(map.nodes[i].x - x, map.nodes[i].y - y);
     if (d < bd) { bd = d; best = i; }
   }
-  return best;
+  if (best >= 0) return best;
+  if (ok) return nearestNode(map, x, y, { ...opts, ok: null, main: false, filter: null, local: false, grid: ng });
+  return 0;
+}
+
+/**
+ * Iterative Kosaraju strongly-connected components, respecting oneways
+ * (uses the directed adjacency from buildAdjacency). Safe for ~250k nodes;
+ * no recursion. Returns {comp, sizes, n, main, mainSize, ms}.
+ */
+export function strongComponents(adj) {
+  const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const N = adj.length;
+  const radj = Array.from({ length: N }, () => []);
+  for (let u = 0; u < N; u++) {
+    const links = adj[u];
+    for (let i = 0; i < links.length; i++) radj[links[i].to].push(u);
+  }
+  const seen = new Uint8Array(N);
+  const order = new Int32Array(N);
+  let op = 0;
+  for (let s = 0; s < N; s++) {
+    if (seen[s]) continue;
+    const stack = [[s, 0]];
+    seen[s] = 1;
+    while (stack.length) {
+      const frame = stack[stack.length - 1];
+      const u = frame[0], links = adj[u];
+      if (frame[1] < links.length) {
+        const v = links[frame[1]++].to;
+        if (!seen[v]) { seen[v] = 1; stack.push([v, 0]); }
+      } else {
+        stack.pop();
+        order[op++] = u;
+      }
+    }
+  }
+  const comp = new Int32Array(N).fill(-1);
+  const sizes = [];
+  let cid = 0;
+  for (let i = op - 1; i >= 0; i--) {
+    const s = order[i];
+    if (comp[s] >= 0) continue;
+    const stack = [s];
+    comp[s] = cid;
+    let sz = 0;
+    while (stack.length) {
+      const u = stack.pop();
+      sz++;
+      const ins = radj[u];
+      for (let k = 0; k < ins.length; k++) {
+        const v = ins[k];
+        if (comp[v] < 0) { comp[v] = cid; stack.push(v); }
+      }
+    }
+    sizes.push(sz);
+    cid++;
+  }
+  let main = 0;
+  for (let i = 1; i < sizes.length; i++) if (sizes[i] > sizes[main]) main = i;
+  const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  return { comp, sizes, n: cid, main, mainSize: sizes[main] || 0, ms: t1 - t0 };
 }
 
 /** Union of disks around points; returns predicate (x,y)=>bool and list of centers. */
