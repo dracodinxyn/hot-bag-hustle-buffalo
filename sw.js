@@ -59,6 +59,7 @@ const F = [
   './js/highway.mjs',
   './js/map-color.mjs',
   './js/routable.mjs',
+  './js/map-hq.mjs',
   './js/map-load.mjs',
   './js/flow.mjs',
   './js/phone.mjs',

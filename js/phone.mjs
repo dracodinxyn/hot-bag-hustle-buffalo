@@ -39,7 +39,7 @@ const carsLive = (S) => (S.cars || []).filter((c) => c && c.status !== 'totaled'
 
 /** The onboarding chain. Each step auto-completes when `done(S)` is true. */
 export const TUTORIAL = Object.freeze([
-  step('hire', 'mom', 'Hi honey. I left you my old Hatchback. It smells like pierogi and regret. Hire a driver before your Uncle Ray “borrows” it again. Love, Mom. P.S. eat something.',
+  step('hire', 'mom', 'Hi honey. I left you my old Hatchback. It smells like pierogi and regret. I rented you a garage next to the grain elevators. It smells like Cheerios. You’re welcome. Hire a driver before your Uncle Ray “borrows” it again. Love, Mom. P.S. eat something.',
     { kind: 'hire', label: '🧑 Hire a driver (1 tap)' }, (S) => (S.drivers || []).length >= 1, 'Hire a driver'),
   step('firstbag', 'deb', 'Deb from dispatch. First order: ONE wing, two blocks away. Even Ray could do it. Your mom sent an energy drink, so it’s gonna be FAST. Watch the map 👀',
     { kind: 'follow', label: '👀 Watch the delivery' }, (S) => (S.st?.del || 0) >= 1, 'Watch your first delivery'),

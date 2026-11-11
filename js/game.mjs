@@ -33,6 +33,7 @@ import { drawMedians } from './highway.mjs';
 import { laneOffset, lanesFor, rightNormal, rank } from './roads.mjs';
 import { fleetCrashPlan, fleetCrashReport } from './collisions.mjs';
 import { migrateMapFrame } from './map-frame.mjs';
+import { migrateParkedCarsToHq } from './map-hq.mjs';
 import { loadMapPack, polishMap } from './map-load.mjs';
 import { randomDropNode as pickDropNode, pickFoodNear as pickFoodPoi, poiNode, snapToMain, pickupDropPath, foodKey } from './routable.mjs';
 import { buildSignals, signalState, edgeAxis, proceedAt } from './signals.mjs';
@@ -1921,6 +1922,7 @@ async function boot() {
   FOOD_POIS = MAP.pois.filter((p) => p.c === 'food' || p.c === 'cafe' || p.c === 'grocery');
   S = loadSave();
   migrateMapFrame(S, MAP); // R8: north-up map pack; mirror old-frame car coordinates once
+  migrateParkedCarsToHq(S, MAP); // cars parked at the old City Hall HQ move to the First Ward garage
   // 0.8.0: brand-new players start with Mom's Hatchback + the phone tutorial. Existing saves are untouched.
   const brandNew = isFreshSave(S);
   const starter = applyStarterKit(S, gameNow(), newCar);

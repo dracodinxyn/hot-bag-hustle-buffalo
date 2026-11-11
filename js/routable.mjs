@@ -12,6 +12,7 @@
  */
 import { buildAdjacency, strongComponents, astar, nearestNode } from './graph.mjs';
 import { buildNodeGrid, nodesInAABB, NODE_CELL } from './spatial.mjs';
+import { placeHeadquarters } from './map-hq.mjs';
 
 /** Streets a customer can reasonably be picked up or dropped on. */
 export const LOCAL_HW = Object.freeze(new Set([
@@ -57,7 +58,8 @@ export function foodKey(p) {
 
 /**
  * Install SCC + spatial drop index + snapped HQ / rival / POI nodes on `map`.
- * Idempotent. Mutates map.hq / map.rival only when they sit outside the main SCC.
+ * Idempotent. Places HQ from the First Ward lat/lon constant (never City Hall)
+ * and snaps rival / POIs onto the main SCC.
  */
 export function installRoutable(map, opts = {}) {
   if (!map || (map.routable && map.routable.nNodes === map.nodes.length && !opts.force)) {
@@ -116,15 +118,19 @@ export function installRoutable(map, opts = {}) {
   };
   map.routable = R;
 
-  // Snap HQ / rival onto the main SCC (prefer a local street if one is close).
-  if (inMain[map.hq] !== 1) {
-    map.hq = nearestNode(map, map.nodes[rawHq].x, map.nodes[rawHq].y, { filter: 'drop' });
-  }
+  // HQ: snap the Old First Ward garage pin (lat/lon constant). Never leave it at City Hall.
+  // Rival / POIs: snap onto the main SCC if the pack placed them outside it.
+  placeHeadquarters(map);
   if (Number.isInteger(map.rival) && inMain[map.rival] !== 1) {
     map.rival = nearestNode(map, map.nodes[rawRival].x, map.nodes[rawRival].y, { main: true });
   }
   R.hq = map.hq;
+  R.packHq = map.packHq;
   R.rival = map.rival;
+  // Rebuild the drop grid if HQ was stripped from the candidate set.
+  if (R.dropNodes.length !== dropNodes.length) {
+    R.dropGrid = buildNodeGrid(map, { ok: (i) => R.isDrop[i] });
+  }
 
   const food = [];
   for (const p of map.pois || []) {
