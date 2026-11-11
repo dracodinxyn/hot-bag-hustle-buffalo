@@ -57,6 +57,8 @@ import { play as sfx, playTones, ensureAudio, toggleMute, isMuted } from './sfx.
 import { renderPassHtml, renderStatsHtml, renderEventTicker, nextGoalLine, renderTokenShopHtml } from './hustle-ui.mjs';
 import { applyStarterKit, isFreshSave, grantRookieTurbo, isRookieTrip, nearbyDropNode, mergeCars, mergePairs, readyMergePairs, canMergeCars, carMergeable, mergeKey, mergeFee, mergePreview, mergeStarsOf, autoMergeParts, partPairsCount, upgradeInfo, bestUpgrade, pickHire, onShift, quickActions, carsWithoutDriver, benchedDrivers } from './flow.mjs';
 import { ensurePhone, enqueue as phoneEnqueue, current as phoneCurrent, dismiss as phoneDismiss, markRead as phoneMarkRead, syncTutorial, tutorialStep, skipTutorial as phoneSkipTutorial, shouldAutoOpen, noteAutoOpen, badgeCount, PRIO, CONTACTS, AUTO_HIDE_MS } from './phone.mjs';
+import { mountAccounts } from './accounts-ui.mjs';
+import { SIGNIN_NUDGE, shouldNudgeGuest } from './phone-nudge.mjs';
 
 const $ = (id) => document.getElementById(id);
 const PT = { eng: ['⚙️', 'Engine', 'Speed'], tir: ['🛞', 'Tires & Brakes', 'Safety'], bod: ['🛡️', 'Body', 'Reliability'], seat: ['💺', 'Seats', 'Earnings'] };
@@ -78,6 +80,7 @@ let DRIVE = null;
 let DRIVE_INPUT = { throttle: 0, brake: 0, steer: 0, honk: false, oneTap: true };
 let DRIVE_PEDS = [];
 let INTERVIEW = null;
+let accounts = null;
 let SIGNALS = null, ROAD_DECOR = null;
 let gpsExpanded = false, followId = null;
 let pathCache = new Map(); // key -> path
@@ -830,7 +833,8 @@ function renderSheet() {
     const now = gameNow();
     b.innerHTML = renderPassHtml(S, now, { fmt, ratePerMin: rateNow(), fleet: liveCars().length });
   } else if (tab === 'goal') {
-    b.innerHTML = renderStatsHtml(S, gameNow(), { fmt, rival: RIVAL, isWorking: isCarEarning }) +
+    b.innerHTML = `<div class="card"><button class="btn g" type="button" data-act="board">🏆 Open the board</button></div>` +
+      renderStatsHtml(S, gameNow(), { fmt, rival: RIVAL, isWorking: isCarEarning }) +
       `<div class="card"><h3>Map data</h3><div class="muted">© OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">ODbL</a>. Category icons only — no business names.</div></div>`;
   }
 }
@@ -1635,6 +1639,8 @@ function doAction(kind, arg) {
     case 'tab': openTab(arg); return true;
     case 'automerge': return autoMergePartsUi();
     case 'drive': return beginDrive(S.cars.find((c) => c.id === +arg) || S.cars.find((c) => canDrive(c)));
+    case 'signin': accounts?.openLogin('signin'); return true;
+    case 'board': accounts?.openBoard(); return true;
     default: return true;
   }
 }
@@ -2371,6 +2377,19 @@ async function boot() {
   resize();
   addEventListener('resize', resize);
   wireUi();
+  accounts = mountAccounts({
+    getLeaderboardStats: () => getLeaderboardStats(),
+    getPlayTimeSeconds: () => Math.max(0, S?.st?.play || 0),
+    getDisplayName: () => accounts?.getState().user?.name,
+    tutorialFinished: () => Boolean(S?.phone?.tut?.finished),
+    onOfferNudge: (msg) => {
+      phoneEnqueue(S, msg, gameNow());
+      renderPhone();
+      updatePhoneBadge();
+    },
+    onToast: (text) => toast(text),
+  });
+  globalThis.HBH = Object.assign(globalThis.HBH || {}, { accounts });
   refreshNav(); renderSheet(); hud();
   applyOfflineOnBoot();
   syncBillsTraffic(gameNow());

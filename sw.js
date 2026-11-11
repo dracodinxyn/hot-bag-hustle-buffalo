@@ -72,6 +72,18 @@ const F = [
   './js/map-load.mjs',
   './js/flow.mjs',
   './js/phone.mjs',
+  './js/hbh-auth.js',
+  './js/accounts-config.mjs',
+  './js/accounts-css.mjs',
+  './js/accounts-errors.mjs',
+  './js/accounts-state.mjs',
+  './js/accounts-submit.mjs',
+  './js/accounts-board.mjs',
+  './js/accounts-ui.mjs',
+  './js/display-name.mjs',
+  './js/phone-nudge.mjs',
+  './js/save-safety.mjs',
+  './css/accounts.css',
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -93,6 +105,8 @@ self.addEventListener('fetch', (e) => {
     return /^https?:$/.test(url.protocol) && url.origin === self.location.origin;
   })();
   if (!safeGet) return;
+  const reqUrl = new URL(e.request.url);
+  if (reqUrl.pathname === '/api' || reqUrl.pathname.startsWith('/api/')) return;
   const response = fetch(e.request).then(async (r) => {
     if (r.ok && r.type !== 'opaque' && r.type !== 'opaqueredirect' && r.status !== 206
       && !/no-store/i.test(r.headers?.get('cache-control') || '')

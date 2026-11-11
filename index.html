@@ -226,6 +226,7 @@ body.turbo-on header.dash{box-shadow:0 0 18px #ff5a1f}
 #drvFab{position:fixed;right:12px;bottom:72px;z-index:18;min-width:52px;min-height:52px;border:3px solid #000;border-radius:16px;background:#f3d26a;font:800 14px var(--stencil);box-shadow:0 3px 0 #000}
 @media (max-width:600px){#driveStick button{min-width:30vw;min-height:64px;font-size:18px}}
 </style>
+<link rel="stylesheet" href="css/accounts.css">
 </head>
 <body>
 <div id="loading">Loading Buffalo map…</div>
@@ -244,6 +245,10 @@ body.turbo-on header.dash{box-shadow:0 0 18px #ff5a1f}
     <div class="register"><div class="cash" id="cash">$0</div><div class="sub" id="rate"></div></div>
     <div class="who"><div class="stars" id="stars"></div><div id="ptitle">Unlicensed Hustler</div></div>
     <button class="iconbtn" id="tokenChip" type="button" aria-label="Hot Token shop">🔥 <span id="tokenAmt">0</span></button>
+    <button class="iconbtn" id="accountChip" type="button" aria-label="Account: Guest. Open sign in." aria-haspopup="dialog" aria-controls="hbhAccountModal" aria-expanded="false" data-signed-in="0">
+      <span class="account-chip-face" aria-hidden="true">👤</span>
+      <span class="account-chip-name">Guest</span>
+    </button>
     <button class="iconbtn" id="phoneBtn" type="button" aria-label="Boss Phone: texts and alerts" aria-haspopup="dialog" aria-controls="phone" aria-expanded="false">📱<span id="phoneBadge" class="pbadge" hidden></span></button>
     <button class="iconbtn" id="muteBtn" type="button" aria-label="Toggle sound">🔊</button>
   </div>
