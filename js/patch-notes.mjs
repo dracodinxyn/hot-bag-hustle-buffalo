@@ -6,6 +6,8 @@ export const PATCH_NOTES = Object.freeze({
     label: BUILD_LABEL,
     title: 'The “Mom Bought You A Car” Update',
     items: Object.freeze([
+      '🦬 Buffalo flavor pass: neighborhood names on the map, loading tips, phone texts, lake-effect “it’s not even that bad,” pop not soda, the 190 / the 33 / the Kensington, fish fry Fridays, and a little more 716 in the random events. If a bigger joke table shows up later, it drops right in.',
+      '💛 Flip’s Corner: a little painted sign at Bailey and Broadway. When your car rolls past, a friendly honk, a wave, and +5% hustle for a minute. Flip says keep hustling.',
       '🏠 HQ moved out of Niagara Square: Mom rented a garage in the Old First Ward, next to the grain elevators. It smells like Cheerios. You’re welcome. Cars that were parked at City Hall get towed over (for free) the next time you clock in.',
       '🎯 Deliveries go to actual customers now: drop-offs are real neighbourhood streets in the connected city, never a silent fallback to HQ (that was happening a third of the time). Stores rotate instead of looping the same wing joint, and cars that somehow leave the road get snapped back onto it before they need a tow.',
       '🗺️ Map polish: streets no longer stop mid-block — gaps are joined, edges run to the city line, and leftover dead-ends get a proper cul-de-sac bulb. The I-190 (and the 33 / 198 / 90) is 3 lanes each way with a grassy concrete median, not a mystery 2-then-4. Buffalo got color: parks, Lake Erie, the river, and neighbourhood-tinted blocks. Roads, cars and bags still read on top.',

@@ -13,6 +13,7 @@
 import { buildAdjacency, strongComponents, astar, nearestNode } from './graph.mjs';
 import { buildNodeGrid, nodesInAABB, NODE_CELL } from './spatial.mjs';
 import { placeHeadquarters } from './map-hq.mjs';
+import { placeFlipsCorner } from './flips-corner.mjs';
 
 /** Streets a customer can reasonably be picked up or dropped on. */
 export const LOCAL_HW = Object.freeze(new Set([
@@ -63,6 +64,7 @@ export function foodKey(p) {
  */
 export function installRoutable(map, opts = {}) {
   if (!map || (map.routable && map.routable.nNodes === map.nodes.length && !opts.force)) {
+    if (map && !map.flips) placeFlipsCorner(map);
     return map?.routable;
   }
   const t0 = now();
@@ -142,6 +144,7 @@ export function installRoutable(map, opts = {}) {
   }
   R.food = food;
   R.buildMs = now() - t0;
+  placeFlipsCorner(map);
   return R;
 }
 

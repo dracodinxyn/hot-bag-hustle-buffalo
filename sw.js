@@ -60,6 +60,8 @@ const F = [
   './js/map-color.mjs',
   './js/routable.mjs',
   './js/map-hq.mjs',
+  './js/flips-corner.mjs',
+  './js/buffalo-flavor.mjs',
   './js/map-load.mjs',
   './js/flow.mjs',
   './js/phone.mjs',

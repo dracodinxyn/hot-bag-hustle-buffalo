@@ -30,6 +30,8 @@ import { createAmbient, stepAmbient, ambientPose, carGrade, viewBox, VIEW_MARGIN
 import { buildRoadDecor, drawRoads, drawShields, drawSpeedSigns } from './road-render.mjs';
 import { drawMapColor } from './map-color.mjs';
 import { drawMedians } from './highway.mjs';
+import { loadingTip, loadInsideJokes, drawNeighborhoodLabels } from './buffalo-flavor.mjs';
+import { placeFlipsCorner, drawFlipsCorner, stepFlipsCorner, flipBoostMul, FLIPS_TOAST } from './flips-corner.mjs';
 import { laneOffset, lanesFor, rightNormal, rank } from './roads.mjs';
 import { fleetCrashPlan, fleetCrashReport } from './collisions.mjs';
 import { migrateMapFrame } from './map-frame.mjs';
@@ -404,7 +406,7 @@ function recordHandoff(c,at,{workedUntilBoundary=false}={}) {
   const multiplier=foodProfitMultiplier(c,billsActive(S.bills,at));
   const entertainmentTip=conversationTip(S,c,baseProfit,eligibleAt);
   // R7: boost + monthly random event pay multipliers apply at the actual handoff time only.
-  const boostMul=activeBoostMul(S,at),eventMul=eventPayMul(S,at);
+  const boostMul=activeBoostMul(S,at)*flipBoostMul(S,at),eventMul=eventPayMul(S,at);
   const amount=baseProfit*multiplier*boostMul*eventMul+entertainmentTip;if(!Number.isFinite(amount)||amount<0)return false;
   const elapsed=Math.max(0,at-(d.life?.at??at));
   const atHandoff={...d,life:d.life?{...d.life,awakeMs:d.life.awakeMs+elapsed,fatigueMs:Math.min(96*HOUR,d.life.fatigueMs+elapsed)}:undefined};
@@ -939,6 +941,8 @@ function draw() {
     drawRoads(c, MAP, eids, cam.z, ROAD_DECOR, view);
     drawMedians(c, MAP, view, cam.z);
   }
+  drawNeighborhoodLabels(c, MAP, view, cam.z);
+  drawFlipsCorner(c, MAP, view, cam.z, gameNow());
   c.lineCap = 'butt';
   // traffic signals (wall-clock cycle) — small icons
   if (SIGNALS && cam.z > 0.3) {
@@ -1277,6 +1281,12 @@ function step(dt) {
   floats.forEach((f) => (f.a += dt));
   floats = floats.filter((f) => f.a < 1);
   stepTraffic(dt); // continuous per-frame integration; no periodic respawn
+  const flipEv = stepFlipsCorner(S, S.cars, gameNow(), MAP);
+  for (const ev of flipEv) {
+    sfx(S, 'horn');
+    toast(ev.text);
+    floats.push({ x: ev.x, y: ev.y - 8, txt: ev.text, a: 0 });
+  }
   if (gameNow() > S.appsAt) { rollApps(); if (tab === 'drivers') renderSheet(); }
   // auto recover timer display only — player must pay
 }
@@ -1912,8 +1922,10 @@ function wireUi() {
 }
 
 async function boot() {
-  $('loading').textContent = 'Loading Buffalo map…';
+  $('loading').textContent = loadingTip();
+  await loadInsideJokes();
   MAP = polishMap(await loadMapPack()); // stitch the pack, then finish roads / colour
+  placeFlipsCorner(MAP);
   ADJ = buildAdjacency(MAP);
   EDGE_GRID = buildEdgeGrid(MAP);
   POI_GRID = buildPoiGrid(MAP.pois);

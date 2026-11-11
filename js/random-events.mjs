@@ -8,6 +8,7 @@
  * They never touch road speeds, speed limits, routing or the real-time rules.
  */
 import { hashSeed } from './comedy.mjs';
+import { flavorEvents } from './buffalo-flavor.mjs';
 
 export const EVENTS_V = 1;
 export const EVENT_MIN_GAP_MS = 25 * 60e3;
@@ -119,8 +120,10 @@ export function monthKey(now) {
 /** Every event eligible in the NY calendar month containing `now`, monthly first. */
 export function eventsForMonth(now) {
   const { month } = nyParts(now);
-  const monthly = [...(EVENT_OVERRIDES[monthKey(now)] || []), ...(EVENT_CALENDAR[month] || [])];
-  return { monthly, evergreen: EVERGREEN_EVENTS, month, key: monthKey(now) };
+  const flav = flavorEvents();
+  const monthly = [...(EVENT_OVERRIDES[monthKey(now)] || []), ...(EVENT_CALENDAR[month] || []), ...flav.filter((e) => e.month === month)];
+  const evergreen = [...EVERGREEN_EVENTS, ...flav.filter((e) => !e.month)];
+  return { monthly, evergreen, month, key: monthKey(now) };
 }
 
 /** Deterministic weighted pick for (now, seq): monthly events weighted MONTHLY_WEIGHT. */
@@ -144,7 +147,7 @@ export function ensureEvents(S, now = 0) {
   return S.events;
 }
 export function findEvent(id) {
-  for (const list of [EVERGREEN_EVENTS, ...Object.values(EVENT_CALENDAR), ...Object.values(EVENT_OVERRIDES)]) {
+  for (const list of [EVERGREEN_EVENTS, ...Object.values(EVENT_CALENDAR), ...Object.values(EVENT_OVERRIDES), flavorEvents()]) {
     const e = list.find((x) => x.id === id);
     if (e) return e;
   }
@@ -194,5 +197,5 @@ export function tickEvents(S, now, { ratePerMin = 0, hasFleet = true } = {}) {
 }
 
 export function allEventIds() {
-  return [EVERGREEN_EVENTS, ...Object.values(EVENT_CALENDAR), ...Object.values(EVENT_OVERRIDES)].flat().map((e) => e.id);
+  return [EVERGREEN_EVENTS, ...Object.values(EVENT_CALENDAR), ...Object.values(EVENT_OVERRIDES), flavorEvents()].flat().map((e) => e.id);
 }

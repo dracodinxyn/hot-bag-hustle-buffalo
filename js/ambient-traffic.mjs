@@ -29,6 +29,7 @@ import { edgeLanes, lanesFor, laneOffset, rightNormal, speedLimit, rank, isFreew
 import { shiftedEnds } from './highway.mjs';
 import { carDims } from './car-sprites.mjs';
 import { ambientCrashRoll, crashAllowed, recordCrash, crashLine, CRASH_HOLD_MS, RUBBERNECK_M, RUBBERNECK_MUL } from './collisions.mjs';
+import { inFlipsQuietZone, edgeTouchesFlipsQuiet } from './flips-corner.mjs';
 
 export const AMB_MAX_SPEED = 32;                 // hard cap on per-frame motion (m/s before timeScale)
 export const AMB_V_CAP = 24;                     // longitudinal speed cap (≈54 mph)
@@ -381,12 +382,14 @@ export function stepAmbient(state, map, adj, dt, opts) {
   }
   for (const ei of unseeded) {
     if (state.cars.length >= cap) break;
+    if (edgeTouchesFlipsQuiet(map, ei)) { state.seeded.set(ei, minute); continue; }
     state.seeded.set(ei, minute);
     for (const s of seedEdge(map, ei, minute, level(ei), signals)) {
       if (state.cars.length >= cap) break;
       const car = { ...s, id: state.nid, hops: 0, v: 0, alpha: 1, plan: [], locks: [] };
       car.v = Math.min(AMB_V_CAP, speedLimit(map.edges[ei], s.dir).mps * AMB_CONG_MUL[level(ei)] * s.temper);
       const p = rawPose(map, car); car.hd = p.ang;
+      if (inFlipsQuietZone(map, p.x, p.y, 4)) continue;
       const b = carBody(p, car.len, car.wid);
       if (hits(b, null, 3, ei)) continue;
       state.nid++;
@@ -680,6 +683,8 @@ export function stepAmbient(state, map, adj, dt, opts) {
         const gap = lead.s - f.s - (lead.len + f.len) / 2;
         if (gap > 4 + f.v * 0.8 || f.v < 1.5 || !pointInBox(rawPose(map, f), view)) continue;
         if (!ambientCrashRoll(f.edge, f.dir, f.lane, f.id, lead.id, now)) continue;
+        const pf = rawPose(map, f), pl = rawPose(map, lead);
+        if (inFlipsQuietZone(map, pf.x, pf.y, 10) || inFlipsQuietZone(map, pl.x, pl.y, 10)) continue;
         const until = now + CRASH_HOLD_MS;
         f.crash = { until, at: now, role: 'rear' }; lead.crash = { until, at: now, role: 'front' };
         f.v = 0; lead.v = 0;
@@ -712,6 +717,7 @@ export function stepAmbient(state, map, adj, dt, opts) {
     const c = { edge: ei, dir, lane, s, kind, len, wid, color: AMB_PALETTE[hashSeed('c', ei, state.tick) % AMB_PALETTE.length], temper: 0.88 + rnd('t', ei, state.tick) * 0.24, hops: 0, plan: [], locks: [] };
     const p = rawPose(map, c);
     if (pointInBox(p, outside)) continue; // never pop into view
+    if (inFlipsQuietZone(map, p.x, p.y, 4) || edgeTouchesFlipsQuiet(map, ei)) continue;
     const l = lanes.get(lkey(ei, dir, lane)) || [];
     if (l.some((o) => Math.abs(o.s - s) < (o.len + len) / 2 + AMB_S0 + 10)) continue;
     c.hd = p.ang; const b = carBody(p, len, wid);
