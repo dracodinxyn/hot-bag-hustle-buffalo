@@ -1,0 +1,36 @@
+{
+  "game": "/workspace/games/hbh-flow-20261110",
+  "installRoutableMs": 300,
+  "mainScc": 130507,
+  "dropNodes": 122327,
+  "food": 1477,
+  "hq": 94508,
+  "fleet": {
+    "cars": 12,
+    "hours": 2,
+    "steps": 1440,
+    "plans": 670,
+    "routed": 670,
+    "trips": 659,
+    "tows": 0,
+    "stuck": 0,
+    "stuckEvents": 0,
+    "maxIdle": 0,
+    "towCount": 0,
+    "ms": 1284
+  },
+  "metroTrips": {
+    "trips": 120,
+    "fail8k": 66,
+    "fail40k": 8,
+    "fail200k": 0,
+    "maxExpanded": 88052,
+    "maxMs": 76.3,
+    "maxKm": 43,
+    "avgMs": 9.4
+  },
+  "localTrips": {
+    "trips": 300,
+    "fail40k": 0
+  }
+}

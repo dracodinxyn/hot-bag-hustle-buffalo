@@ -1,0 +1,534 @@
+{
+  "packId": "bigmap-2026-11-11-131752n-150974e",
+  "builtAt": "2026-11-11T20:32:46.575Z",
+  "source": "Geofabrik new-york-latest.osm.pbf",
+  "buildSeconds": 3,
+  "bbox": {
+    "s": 42.76,
+    "w": -78.95,
+    "n": 43.1,
+    "e": -78.57
+  },
+  "boundsM": {
+    "minX": -11413.8,
+    "minY": -20449.9,
+    "maxX": 19566.4,
+    "maxY": 17133.7
+  },
+  "areaKm2": 1164.3,
+  "sizes": {
+    "coreBytes": 3206090,
+    "coreGzip": 855399,
+    "tiles": 302,
+    "tileBytes": 1572988,
+    "tileGzip": 666232,
+    "maxTileGzip": 13787
+  },
+  "roads": {
+    "waysKept": 41111,
+    "waysDropped": 22895,
+    "rawVertices": 280060,
+    "nodes": 131752,
+    "edges": 150974,
+    "shapeToleranceM": 1,
+    "zeroLengthEdges": 0,
+    "byHighway": {
+      "secondary": 5355,
+      "service": 65915,
+      "primary": 4682,
+      "tertiary": 11043,
+      "residential": 51516,
+      "secondary_link": 181,
+      "unclassified": 3967,
+      "trunk": 1643,
+      "trunk_link": 371,
+      "primary_link": 342,
+      "tertiary_link": 121,
+      "motorway": 2265,
+      "motorway_link": 3438,
+      "living_street": 135
+    },
+    "km": 7614.1
+  },
+  "connectivity": {
+    "mainScc": 130507,
+    "mainSccPct": 99.06,
+    "components": 754,
+    "secondLargest": 112,
+    "deadEnds": 9190,
+    "deadEndsInteriorNotAtMapEdge": 8940,
+    "interiorDeadEndsByHighway": {
+      "service": 6617,
+      "residential": 2221,
+      "unclassified": 93,
+      "tertiary": 2,
+      "living_street": 6,
+      "trunk": 1
+    },
+    "deadEndsInMainScc": 8993,
+    "dropNodes": 122328,
+    "hq": {
+      "node": 94519,
+      "snapM": 73,
+      "zone": "Buffalo"
+    },
+    "rival": {
+      "node": 77095,
+      "snapM": 71.6
+    },
+    "reachableFromHq": 130874
+  },
+  "pois": {
+    "inBbox": 4104,
+    "duplicatesWithin40m": 801,
+    "fartherThan250mFromDropNode": 2,
+    "kept": 3301,
+    "reachableFromHq": 3301,
+    "byCat": {
+      "auto": 222,
+      "cafe": 196,
+      "clothes": 114,
+      "electronics": 60,
+      "food": 977,
+      "fuel": 187,
+      "grocery": 304,
+      "hardware": 70,
+      "pharmacy": 82,
+      "retail": 162,
+      "shop": 927
+    },
+    "maxSnapM": 234.4,
+    "randomStoreToDropFailures": "0/2000"
+  },
+  "highways": {
+    "motorwayEdges": 2265,
+    "motorwayTwoWayEdges": 0,
+    "motorwayEdgesWithoutLanesTag": 0,
+    "motorwayLaneHistogram": {
+      "1": 1,
+      "2": 1148,
+      "3": 881,
+      "4": 213,
+      "5": 22
+    },
+    "laneCountChangesAlongCarriageway": 303,
+    "laneCountChangesAwayFromRamps": 129,
+    "lanesKmByRef": {
+      "I 990": {
+        "1": 0.1,
+        "2": 8.5,
+        "3": 7.4,
+        "4": 1.8
+      },
+      "I 190": {
+        "2": 22.9,
+        "3": 21.8,
+        "4": 3.3,
+        "5": 0.2
+      },
+      "I 290": {
+        "3": 27.4,
+        "4": 2.8,
+        "5": 1
+      },
+      "I 90": {
+        "2": 49.2,
+        "3": 23.2,
+        "4": 8.3,
+        "5": 1.6
+      },
+      "NY 33": {
+        "2": 4.4,
+        "3": 18.5,
+        "4": 2.3
+      },
+      "NY 5": {
+        "2": 14.1,
+        "3": 0.2
+      },
+      "NY 400": {
+        "2": 41.2,
+        "3": 2.1
+      },
+      "US 219": {
+        "2": 16.2,
+        "3": 2.5
+      }
+    }
+  },
+  "zones": [
+    {
+      "name": "Buffalo",
+      "kind": "city",
+      "km2": 120.4,
+      "nodes": 24484,
+      "drops": 21974,
+      "pois": 896
+    },
+    {
+      "name": "Lackawanna",
+      "kind": "city",
+      "km2": 16.8,
+      "nodes": 2650,
+      "drops": 2571,
+      "pois": 25
+    },
+    {
+      "name": "Niagara Falls",
+      "kind": "city",
+      "km2": 1.5,
+      "nodes": 255,
+      "drops": 249,
+      "pois": 1
+    },
+    {
+      "name": "North Tonawanda",
+      "kind": "city",
+      "km2": 28,
+      "nodes": 2827,
+      "drops": 2739,
+      "pois": 111
+    },
+    {
+      "name": "City of Tonawanda",
+      "kind": "city",
+      "km2": 10.2,
+      "nodes": 1746,
+      "drops": 1625,
+      "pois": 91
+    },
+    {
+      "name": "Alden",
+      "kind": "town",
+      "km2": 6.5,
+      "nodes": 200,
+      "drops": 199,
+      "pois": 0
+    },
+    {
+      "name": "Amherst",
+      "kind": "town",
+      "km2": 135,
+      "nodes": 24057,
+      "drops": 22267,
+      "pois": 635
+    },
+    {
+      "name": "Aurora",
+      "kind": "town",
+      "km2": 18.2,
+      "nodes": 1005,
+      "drops": 916,
+      "pois": 0
+    },
+    {
+      "name": "Cheektowaga",
+      "kind": "town",
+      "km2": 62.2,
+      "nodes": 13643,
+      "drops": 12632,
+      "pois": 320
+    },
+    {
+      "name": "Clarence",
+      "kind": "town",
+      "km2": 138.1,
+      "nodes": 9876,
+      "drops": 9756,
+      "pois": 211
+    },
+    {
+      "name": "Elma",
+      "kind": "town",
+      "km2": 88.8,
+      "nodes": 4163,
+      "drops": 3787,
+      "pois": 29
+    },
+    {
+      "name": "Grand Island",
+      "kind": "town",
+      "km2": 30.1,
+      "nodes": 1381,
+      "drops": 1153,
+      "pois": 5
+    },
+    {
+      "name": "Hamburg",
+      "kind": "town",
+      "km2": 24.8,
+      "nodes": 4128,
+      "drops": 3547,
+      "pois": 120
+    },
+    {
+      "name": "Lancaster",
+      "kind": "town",
+      "km2": 86,
+      "nodes": 6492,
+      "drops": 6423,
+      "pois": 88
+    },
+    {
+      "name": "Lockport",
+      "kind": "town",
+      "km2": 9.6,
+      "nodes": 369,
+      "drops": 369,
+      "pois": 2
+    },
+    {
+      "name": "Marilla",
+      "kind": "town",
+      "km2": 6,
+      "nodes": 293,
+      "drops": 293,
+      "pois": 0
+    },
+    {
+      "name": "Newstead",
+      "kind": "town",
+      "km2": 8.2,
+      "nodes": 176,
+      "drops": 170,
+      "pois": 2
+    },
+    {
+      "name": "Niagara",
+      "kind": "town",
+      "km2": 0.1,
+      "nodes": 70,
+      "drops": 55,
+      "pois": 0
+    },
+    {
+      "name": "Orchard Park",
+      "kind": "town",
+      "km2": 39.3,
+      "nodes": 5763,
+      "drops": 5373,
+      "pois": 80
+    },
+    {
+      "name": "Pendleton",
+      "kind": "town",
+      "km2": 32.6,
+      "nodes": 963,
+      "drops": 947,
+      "pois": 3
+    },
+    {
+      "name": "Royalton",
+      "kind": "town",
+      "km2": 9.5,
+      "nodes": 165,
+      "drops": 165,
+      "pois": 0
+    },
+    {
+      "name": "Town of Tonawanda",
+      "kind": "town",
+      "km2": 48.4,
+      "nodes": 7769,
+      "drops": 7015,
+      "pois": 291
+    },
+    {
+      "name": "Wales",
+      "kind": "town",
+      "km2": 1.6,
+      "nodes": 51,
+      "drops": 45,
+      "pois": 0
+    },
+    {
+      "name": "West Seneca",
+      "kind": "town",
+      "km2": 55.1,
+      "nodes": 7974,
+      "drops": 7184,
+      "pois": 103
+    },
+    {
+      "name": "Wheatfield",
+      "kind": "town",
+      "km2": 39.8,
+      "nodes": 3253,
+      "drops": 3162,
+      "pois": 33
+    },
+    {
+      "name": "East Aurora",
+      "kind": "village",
+      "km2": 5.5,
+      "nodes": 981,
+      "drops": 965,
+      "pois": 70
+    },
+    {
+      "name": "Blasdell",
+      "kind": "village",
+      "km2": 2.6,
+      "nodes": 415,
+      "drops": 378,
+      "pois": 10
+    },
+    {
+      "name": "Depew",
+      "kind": "village",
+      "km2": 13,
+      "nodes": 2752,
+      "drops": 2689,
+      "pois": 43
+    },
+    {
+      "name": "Kenmore",
+      "kind": "village",
+      "km2": 3.7,
+      "nodes": 507,
+      "drops": 500,
+      "pois": 24
+    },
+    {
+      "name": "Lancaster Village",
+      "kind": "village",
+      "km2": 7.1,
+      "nodes": 1367,
+      "drops": 1353,
+      "pois": 48
+    },
+    {
+      "name": "Orchard Park Village",
+      "kind": "village",
+      "km2": 2.4,
+      "nodes": 510,
+      "drops": 474,
+      "pois": 11
+    },
+    {
+      "name": "Sloan",
+      "kind": "village",
+      "km2": 2,
+      "nodes": 444,
+      "drops": 434,
+      "pois": 4
+    },
+    {
+      "name": "Williamsville",
+      "kind": "village",
+      "km2": 3.1,
+      "nodes": 661,
+      "drops": 639,
+      "pois": 36
+    },
+    {
+      "name": "Buffalo Niagara International Airport (BUF)",
+      "kind": "airport",
+      "km2": 3.4,
+      "nodes": 360,
+      "drops": 280,
+      "pois": 9
+    }
+  ],
+  "areas": {
+    "wetland": 83,
+    "retail": 414,
+    "parking": 4321,
+    "park": 2008,
+    "industrial": 297,
+    "cemetery": 91,
+    "golf": 32,
+    "sand": 123,
+    "residential": 845,
+    "water": 1025,
+    "apron": 11,
+    "pitch": 1581,
+    "wood": 903,
+    "airport": 4,
+    "farm": 221,
+    "commercial": 198,
+    "terminal": 2
+  },
+  "lines": {
+    "rail": 701,
+    "stream": 441,
+    "river": 87,
+    "taxiway": 102,
+    "canal": 17,
+    "runway": 12
+  },
+  "places": 132,
+  "airport": {
+    "name": "Buffalo Niagara International Airport",
+    "iata": "BUF",
+    "icao": "KBUF",
+    "elevM": 222,
+    "bbox": {
+      "minX": 5342.5,
+      "minY": -3907.8,
+      "maxX": 7930.3,
+      "maxY": -1596.9
+    },
+    "runways": [
+      {
+        "ref": "05/23",
+        "length": 2682.4,
+        "publishedLength": 2691.1,
+        "width": 45.7,
+        "ends": [
+          {
+            "id": "05",
+            "x": 5569.5,
+            "y": -1790.7,
+            "hdgTrue": 44,
+            "thresholdM": 162.9,
+            "elevM": 205.5
+          },
+          {
+            "id": "23",
+            "x": 7434.6,
+            "y": -3718.6,
+            "hdgTrue": 224,
+            "thresholdM": 221,
+            "elevM": 221.5
+          }
+        ],
+        "osmLength": 2297.7,
+        "source": "FAA NASR"
+      },
+      {
+        "ref": "14/32",
+        "length": 2177.2,
+        "publishedLength": 2182.7,
+        "width": 45.7,
+        "ends": [
+          {
+            "id": "14",
+            "x": 5568.8,
+            "y": -3528.1,
+            "hdgTrue": 127,
+            "thresholdM": 97.5,
+            "elevM": 213.1
+          },
+          {
+            "id": "32",
+            "x": 7317.7,
+            "y": -2231.3,
+            "hdgTrue": 307,
+            "thresholdM": 219.5,
+            "elevM": 216
+          }
+        ],
+        "osmLength": 1855.8,
+        "source": "FAA NASR"
+      }
+    ],
+    "terminal": {
+      "x": 6362.2,
+      "y": -2183.1
+    },
+    "terminalNode": 70008,
+    "glideSlopeDeg": 3,
+    "magVar": -10.5
+  }
+}

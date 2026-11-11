@@ -6,6 +6,7 @@ export const PATCH_NOTES = Object.freeze({
     label: BUILD_LABEL,
     title: 'The “Mom Bought You A Car” Update',
     items: Object.freeze([
+      '🗺️ Metro map: Buffalo plus the suburbs out to Clarence, North Tonawanda, Lackawanna and the Orchard Park / Hamburg edge — including BUF airport and little planes on approach. Same streets you already know; a much bigger backyard. HQ is still Mom’s First Ward garage. It still smells like Cheerios.',
       '🕹️ Drive it yourself: take the wheel of a delivery car. Arrows / WASD, or just hold GAS and we steer. Honk is the funny button. You cannot fail — off-road, the car finds the street like a guilty golden retriever. Manual drops pay +50% and a tip if you’re fast. Auto-drive stays the default.',
       '🎤 Driver interviews: after the first one-tap hire, new applicants get 2–3 skippable questions, a unique skill and a quirk, and a running gag about dodging the drug test (cartoony stoner humor only). “Hire anyway” is always one tap.',
       '🗣️ A hundred Buffalo inside jokes are in the game now: phone texts, pedestrian shouts, loading tips, neighborhood labels, Roadstar reactions, and interview quotes. Cheerios may stay. Table smashing is a joke — it is never a reward.',

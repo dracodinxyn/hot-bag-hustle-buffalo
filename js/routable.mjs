@@ -10,7 +10,7 @@
  * the shipped JSON (indices must stay append-only and the stitch test
  * expects an unchanged pack).
  */
-import { buildAdjacency, strongComponents, astar, nearestNode } from './graph.mjs';
+import { buildAdjacency, strongComponents, astar, nearestNode, ASTAR_LONG } from './graph.mjs';
 import { buildNodeGrid, nodesInAABB, NODE_CELL } from './spatial.mjs';
 import { placeHeadquarters } from './map-hq.mjs';
 import { placeFlipsCorner } from './flips-corner.mjs';
@@ -272,7 +272,7 @@ export function planEndpoints(map, from, opts = {}) {
 
 /** Cache-friendly A* from pick to drop (no live congestion — geometry only). */
 export function pickupDropPath(map, pick, drop, adj = map.adj, opts = {}) {
-  return astar(map, adj || buildAdjacency(map), pick, drop, { maxExpanded: opts.maxExpanded || 40000 });
+  return astar(map, adj || buildAdjacency(map), pick, drop, { maxExpanded: opts.maxExpanded || ASTAR_LONG });
 }
 
 /**
@@ -302,7 +302,7 @@ export function simulateFleet(map, opts = {}) {
         const plan = planEndpoints(map, c, { rnd, avoid: c.lastStore, passenger: c.id % 5 === 0 });
         plans++;
         const from = snapToMain(map, c.node);
-        const r1 = astar(map, adj, from, plan.pick, { maxExpanded: 40000 });
+        const r1 = astar(map, adj, from, plan.pick, { maxExpanded: ASTAR_LONG });
         const r2 = pickupDropPath(map, plan.pick, plan.drop, adj);
         if (!r1 || !r2) {
           tows++;

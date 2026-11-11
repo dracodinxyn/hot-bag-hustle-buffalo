@@ -42,8 +42,11 @@ export function edgeCongestion(edgeIndex, seed, timeSec, ambientLoad = 0) {
   return 0;
 }
 
+/** Budget for metro-wide trips. Gameplay trips stay local via planEndpoints (80–1200 m). */
+export const ASTAR_LONG = 150000;
+
 export function astar(map, adj, from, to, opts = {}) {
-  const { congestionAt = () => 0, avoidAlleys = false, preferAlleys = false, maxExpanded = 8000 } = opts;
+  const { congestionAt = () => 0, avoidAlleys = false, preferAlleys = false, maxExpanded = ASTAR_LONG } = opts;
   if (from === to) return { path: [from], edges: [], cost: 0 };
   const N = map.nodes.length;
   const gScore = new Float64Array(N).fill(Infinity);

@@ -5,7 +5,7 @@
 import { MODELS, STAGES, START_CASH, hireFee, tripNet, TICKET_FINE, IMPOUND_FEE, TOTALED_SALVAGE_FRAC, isCrateOnlyModel } from './economy.mjs';
 import { loadSave, writeSave, freshSave } from './save.mjs';
 import { accountOfflineStash, collectStash, stashFull, STASH_CAP_MS } from './offline-stash.mjs';
-import { buildAdjacency, astar, edgeCongestion, nearestNode, THREE_BLOCKS_M } from './graph.mjs';
+import { buildAdjacency, astar, edgeCongestion, nearestNode, THREE_BLOCKS_M, ASTAR_LONG } from './graph.mjs';
 import { buildEdgeGrid, buildPoiGrid, edgesInAABB, poisInAABB, ambientCandidateEdges, inDiskUnion, AMBIENT_R, AMBIENT_CAP, pathwayTrafficEdgeIds } from './spatial.mjs';
 import { drawPoi, faceFor } from './sprites.mjs';
 import { reducePolice, policeSideEffects, mulberry32, emptyPoliceState } from './police-quest.mjs';
@@ -29,6 +29,9 @@ import { carCostFor, modelUnlocked, MODEL_UNLOCK_GRADE, MODEL_DELIVERY_MS, DEALE
 import { createAmbient, stepAmbient, ambientPose, carGrade, viewBox, VIEW_MARGIN_M, AMB_SCALE } from './ambient-traffic.mjs';
 import { buildRoadDecor, drawRoads, drawShields, drawSpeedSigns } from './road-render.mjs';
 import { drawMapColor } from './map-color.mjs';
+import { loadBigMap, resolveSavedCar } from './bigmap-load.mjs';
+import { drawBigmapTile, drawOverview, PALETTE } from './bigmap-render.mjs';
+import { planesAt, nextEvents, approachLine, departureLine, activeEnd } from './planes.mjs';
 import { drawMedians } from './highway.mjs';
 import { loadingTip, loadInsideJokes, drawNeighborhoodLabels, roadstarLine } from './buffalo-flavor.mjs';
 import { canDrive, startDrive, stepDrive, applyDrivePose, seedPedestrians, manualPayout, driveIntroText, DRIVE_PAY_MUL } from './drive-mode.mjs';
@@ -39,7 +42,7 @@ import { laneOffset, lanesFor, rightNormal, rank } from './roads.mjs';
 import { fleetCrashPlan, fleetCrashReport } from './collisions.mjs';
 import { migrateMapFrame } from './map-frame.mjs';
 import { migrateParkedCarsToHq } from './map-hq.mjs';
-import { loadMapPack, polishMap } from './map-load.mjs';
+import { loadMapPack, polishMap, isBigMap } from './map-load.mjs';
 import { randomDropNode as pickDropNode, pickFoodNear as pickFoodPoi, poiNode, snapToMain, pickupDropPath, foodKey } from './routable.mjs';
 import { buildSignals, signalState, edgeAxis, proceedAt } from './signals.mjs';
 import { drawCarSprite, PLAYER_KINDS, carDims } from './car-sprites.mjs';
@@ -190,14 +193,14 @@ function routeTo(c, targetNode, opts = {}) {
       congestionAt: congAt,
       preferAlleys: !!opts.preferAlleys,
       avoidAlleys: !!opts.avoidAlleys,
-      maxExpanded: 5000,
+      maxExpanded: ASTAR_LONG,
     });
     if (pathCache.size > 256) pathCache.clear();
     if (res) pathCache.set(key, res);
   }
   if (!res) {
     // R7: one wider search before giving up (long cross-town hauls blow the 5k budget).
-    res = astar(MAP, ADJ, from, targetNode, { congestionAt: congAt, preferAlleys: !!opts.preferAlleys, avoidAlleys: !!opts.avoidAlleys, maxExpanded: 40000 });
+    res = astar(MAP, ADJ, from, targetNode, { congestionAt: congAt, preferAlleys: !!opts.preferAlleys, avoidAlleys: !!opts.avoidAlleys, maxExpanded: ASTAR_LONG });
     if (res) pathCache.set(key, res);
   }
   if (!res) {
@@ -952,6 +955,10 @@ function resize() {
   }
 }
 
+function zMin() { return isBigMap(MAP) ? 0.022 : 0.15; }
+function zMax() { return 2.5; }
+function clampZ(z) { return Math.max(zMin(), Math.min(zMax(), z)); }
+function worldT() { return { s: 1, ox: 0, oy: 0 }; } // canvas is already in world metres
 function worldView() {
   const halfW = (VW / 2) / cam.z, halfH = (VH / 2) / cam.z;
   return { minX: cam.x - halfW, maxX: cam.x + halfW, minY: cam.y - halfH, maxY: cam.y + halfH };
@@ -965,14 +972,16 @@ function draw() {
   c.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * (VW / 2 - cam.x * cam.z), DPR * (VH / 2 - cam.y * cam.z));
   const view = worldView();
   const pad = 80;
-  const eids = edgesInAABB(EDGE_GRID, view.minX - pad, view.minY - pad, view.maxX + pad, view.maxY + pad);
-  // R8: roads from OSM tags — lane-count widths, class styling, bridges, lane paint, arrows.
-  if (cam.z < ROAD_CACHE_MAX_Z) drawRoadCache(c, view); // zoomed out: streets + colour, cached bitmap
+  const eids = roadIdsForZoom(edgesInAABB(EDGE_GRID, view.minX - pad, view.minY - pad, view.maxX + pad, view.maxY + pad), cam.z);
+  // R8 / metro: colourful land, then roads. The metro pack draws lazy 2 km tiles instead of buildMapColor.
+  if (cam.z < ROAD_CACHE_MAX_Z) drawRoadCache(c, view);
   else {
-    drawMapColor(c, MAP, view, cam.z);
+    drawLand(c, view, cam.z);
     drawRoads(c, MAP, eids, cam.z, ROAD_DECOR, view);
     drawMedians(c, MAP, view, cam.z);
   }
+  drawPlaces(c, view, cam.z);
+  drawPlanes(c, view, cam.z, gameNow());
   drawNeighborhoodLabels(c, MAP, view, cam.z);
   drawFlipsCorner(c, MAP, view, cam.z, gameNow());
   drawPeds(c, PEDS, cam.z);
@@ -1135,6 +1144,12 @@ function fleetCrashCheck(c) {
 // Zoomed out, the road layer is static (no lane paint), so draw it once into a bitmap covering
 // view + 25% margin and reuse it while panning; rebuilt when the zoom moves > 15% or we leave it.
 const ROAD_CACHE_MAX_Z = 0.65;
+const OVERVIEW_HW = new Set(['motorway', 'trunk', 'primary', 'motorway_link', 'trunk_link', 'primary_link']);
+/** Below 0.03 px/m the metro pack draws overview land + arterials only (a full edge scan is too heavy). */
+function roadIdsForZoom(ids, z) {
+  if (!isBigMap(MAP) || z >= 0.03) return ids;
+  return ids.filter((i) => OVERVIEW_HW.has(MAP.edges[i].hw));
+}
 let roadCache = null;
 function drawRoadCache(c, view) {
   const z = cam.z, vw = view.maxX - view.minX, vh = view.maxY - view.minY;
@@ -1149,8 +1164,8 @@ function drawRoadCache(c, view) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cvs.width, cvs.height);
     g.setTransform(res, 0, 0, res, -minX * res, -minY * res);
     const cacheView = { minX, minY, maxX: minX + ww, maxY: minY + wh };
-    drawMapColor(g, MAP, cacheView, z);
-    const ids = edgesInAABB(EDGE_GRID, minX - 40, minY - 40, minX + ww + 40, minY + wh + 40);
+    drawLand(g, cacheView, z);
+    const ids = roadIdsForZoom(edgesInAABB(EDGE_GRID, minX - 40, minY - 40, minX + ww + 40, minY + wh + 40), z);
     drawRoads(g, MAP, ids, z, ROAD_DECOR, cacheView);
     drawMedians(g, MAP, cacheView, z);
     roadCache = { cvs, z, minX, minY, ww, wh };
@@ -1334,6 +1349,8 @@ function step(dt) {
   floats.forEach((f) => (f.a += dt));
   floats = floats.filter((f) => f.a < 1);
   stepTraffic(dt); // continuous per-frame integration; no periodic respawn
+  ensureBigmapTiles(worldView());
+  maybePlaneCall(gameNow());
   const flipEv = stepFlipsCorner(S, S.cars, gameNow(), MAP);
   for (const ev of flipEv) {
     sfx(S, 'horn');
@@ -1964,7 +1981,7 @@ function wireUi() {
     ptrs.set(e.pointerId, [e.clientX, e.clientY]);
     if (ptrs.size === 2 && pinch0) {
       const [a, b] = [...ptrs.values()];
-      cam.z = Math.max(0.15, Math.min(2.5, pinch0.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0.d));
+      cam.z = clampZ(pinch0.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0.d);
       moved = 99; return;
     }
     moved += Math.abs(dx) + Math.abs(dy);
@@ -1990,7 +2007,7 @@ function wireUi() {
   });
   cv().addEventListener('wheel', (e) => {
     e.preventDefault();
-    cam.z = Math.max(0.15, Math.min(2.5, cam.z * (e.deltaY < 0 ? 1.1 : 0.9)));
+    cam.z = clampZ(cam.z * (e.deltaY < 0 ? 1.1 : 0.9));
   }, { passive: false });
 }
 
@@ -2194,10 +2211,112 @@ function applyQaFlags(qs) {
 }
 
 
+function ensureBigmapTiles(view) {
+  if (!MAP?.tiles || !view || cam.z < 0.03) return;
+  const p = MAP.tiles.ensureView(view.minX, view.minY, view.maxX, view.maxY, 800);
+  if (p && p.then) p.then(() => { roadCache = null; }, () => {});
+}
+
+function drawLand(c, view, z) {
+  if (!isBigMap(MAP)) { drawMapColor(c, MAP, view, z); return; }
+  const T = worldT();
+  c.fillStyle = PALETTE.land;
+  c.fillRect(view.minX - 40, view.minY - 40, (view.maxX - view.minX) + 80, (view.maxY - view.minY) + 80);
+  if (z < 0.03) {
+    if (MAP.overview) drawOverview(c, MAP.overview, T);
+    return;
+  }
+  ensureBigmapTiles(view);
+  for (const tile of MAP.tiles.visible(view.minX - 40, view.minY - 40, view.maxX + 40, view.maxY + 40)) {
+    drawBigmapTile(c, tile, T, { zones: MAP.zones });
+  }
+}
+
+function drawPlaces(c, view, z) {
+  if (!isBigMap(MAP) || !MAP.places || z < 0.03 || z > 0.7) return;
+  const alpha = z < 0.08 ? (z - 0.03) / 0.05 : z > 0.55 ? (0.7 - z) / 0.15 : 1;
+  c.save();
+  c.globalAlpha = Math.max(0, Math.min(0.9, alpha)) * 0.85;
+  c.fillStyle = '#fff6c9';
+  c.strokeStyle = 'rgba(0,0,0,0.55)';
+  c.lineWidth = 2.2 / Math.max(z, 0.05);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  const px = 11 / Math.max(z, 0.08);
+  c.font = `bold ${px}px "Trebuchet MS", system-ui, sans-serif`;
+  for (const pl of MAP.places) {
+    const x = pl.x, y = pl.y;
+    if (x < view.minX || x > view.maxX || y < view.minY || y > view.maxY) continue;
+    const label = pl.name || pl.n || pl.label;
+    if (!label) continue;
+    c.strokeText(label, x, y);
+    c.fillText(label, x, y);
+  }
+  c.restore();
+}
+
+function airportInView(view, margin = 9000) {
+  const b = MAP?.airport?.bbox; if (!b) return false;
+  const minX = b.minX ?? b[0], minY = b.minY ?? b[1], maxX = b.maxX ?? b[2], maxY = b.maxY ?? b[3];
+  return !(maxX + margin < view.minX || minX - margin > view.maxX || maxY + margin < view.minY || minY - margin > view.maxY);
+}
+
+function drawPlanes(c, view, z, now) {
+  if (!MAP?.airport || !airportInView(view) || z < 0.04) return;
+  const end = activeEnd(MAP.airport, now);
+  if (end && z < 0.8) {
+    const line = approachLine(end);
+    c.save();
+    c.strokeStyle = 'rgba(255,255,255,0.35)';
+    c.lineWidth = 6;
+    c.setLineDash([18, 14]);
+    c.beginPath(); c.moveTo(line[0], line[1]); c.lineTo(line[2], line[3]); c.stroke();
+    c.setLineDash([]);
+    c.restore();
+  }
+  const planes = planesAt(MAP.airport, now);
+  for (const p of planes) {
+    const sc = (p.scale || 1) * (p.fade ?? 1) * (z < 0.2 ? 1.6 : 1);
+    const len = 28 * sc, wid = 24 * sc;
+    c.save();
+    // shadow first
+    c.translate(p.x + (p.shadow || p.alt || 0) * 0.15, p.y + (p.shadow || p.alt || 0) * 0.25);
+    c.rotate(p.rot || 0);
+    c.globalAlpha = 0.28 * (p.fade ?? 1);
+    c.fillStyle = '#111';
+    c.beginPath(); c.moveTo(0, -len * 0.55); c.lineTo(wid * 0.45, len * 0.4); c.lineTo(0, len * 0.22); c.lineTo(-wid * 0.45, len * 0.4); c.closePath(); c.fill();
+    c.restore();
+    c.save();
+    c.translate(p.x, p.y);
+    c.rotate(p.rot || 0);
+    c.globalAlpha = p.fade ?? 1;
+    c.fillStyle = '#eef2f6';
+    c.strokeStyle = '#2a3340';
+    c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(0, -len * 0.55); c.lineTo(wid * 0.45, len * 0.4); c.lineTo(0, len * 0.22); c.lineTo(-wid * 0.45, len * 0.4); c.closePath();
+    c.fill(); c.stroke();
+    c.fillStyle = '#3a9fe0';
+    c.beginPath(); c.moveTo(0, -len * 0.2); c.lineTo(wid * 0.18, len * 0.05); c.lineTo(-wid * 0.18, len * 0.05); c.closePath(); c.fill();
+    c.restore();
+  }
+}
+
+let lastPlaneCall = 0;
+function maybePlaneCall(now) {
+  if (!MAP?.airport) return;
+  const ev = nextEvents(MAP.airport, now);
+  if (ev.touchdownIn < 12 && ev.touchdownIn > 0 && now - lastPlaneCall > 80_000) {
+    lastPlaneCall = now;
+    toast('Deb: plane landing!! Runway ' + (ev.runway || '') + '. Don’t cut through the airport.');
+    phoneMsg('plane-landing', 'deb', 'Plane landing!! Runway ' + (ev.runway || '23') + ' at BUF. Do not take a shortcut across the airport. The plane is very large and has opinions.', 1);
+  }
+}
+
+
 async function boot() {
   $('loading').textContent = loadingTip();
   await loadInsideJokes();
-  MAP = polishMap(await loadMapPack()); // stitch the pack, then finish roads / colour
+  MAP = polishMap(await loadBigMap({ base: './data/bigmap/' })); // metro pack; v2 city pack stays on disk for tests
   placeFlipsCorner(MAP);
   ADJ = buildAdjacency(MAP);
   EDGE_GRID = buildEdgeGrid(MAP);
@@ -2208,6 +2327,10 @@ async function boot() {
   S = loadSave();
   migrateMapFrame(S, MAP); // R8: north-up map pack; mirror old-frame car coordinates once
   migrateParkedCarsToHq(S, MAP); // cars parked at the old City Hall HQ move to the First Ward garage
+  if (S.packId !== MAP.packId) {
+    for (const c of S.cars || []) resolveSavedCar(MAP, c, S.packId);
+    S.packId = MAP.packId;
+  }
   // 0.8.0: brand-new players start with Mom's Hatchback + the phone tutorial. Existing saves are untouched.
   const brandNew = isFreshSave(S);
   const starter = applyStarterKit(S, gameNow(), newCar);
@@ -2238,7 +2361,7 @@ async function boot() {
   if (starter) { cam.x = starter.x; cam.y = starter.y; cam.z = 0.8; }
   // Dev/QA: ?cam=x,y,z jumps the camera (e.g. to the 190/198 interchange); ?debug=1 exposes read-only state on localhost only (no-op in production).
   const qs = new URLSearchParams(location.search);
-  if (qs.has('cam')) { const [x, y, z] = qs.get('cam').split(',').map(Number); if (Number.isFinite(x) && Number.isFinite(y)) { cam.x = x; cam.y = y; } if (Number.isFinite(z)) cam.z = Math.max(0.15, Math.min(2.5, z)); }
+  if (qs.has('cam')) { const [x, y, z] = qs.get('cam').split(',').map(Number); if (Number.isFinite(x) && Number.isFinite(y)) { cam.x = x; cam.y = y; } if (Number.isFinite(z)) cam.z = clampZ(z); }
   applyQaFlags(qs);
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) globalThis.__hbh = { get cam() { return cam; }, get amb() { return AMB; }, get S() { return S; }, get drive() { return DRIVE; }, get peds() { return PEDS; }, map: () => MAP, decor: () => ROAD_DECOR && { signs: ROAD_DECOR.nSigns, shields: ROAD_DECOR.nShields } };
   $('osmAttr').innerHTML = `<a href="${MAP.attribution.url}" target="_blank" rel="noopener">${MAP.attribution.text}</a>`;

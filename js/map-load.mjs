@@ -41,8 +41,21 @@ export async function loadMapPack(fetchFn = fetch) {
 
 /** Finish roads, normalize highway lanes / medians, and build the colourful land layer.
  *  Called by the game after loadMapPack / stitchMap so the shipped pack stays 1:1. */
+export function isBigMap(map) {
+  return !!(map && (map.format === 'hbh-bigmap' || map.v === 3 || (map.packId && String(map.packId).startsWith('bigmap'))));
+}
+
 export function polishMap(map) {
   if (!map || map._polished) return map;
+  if (isBigMap(map)) {
+    // Skip connectMap cul-de-sac bulbs (~26k nodes / 530 ms on the metro).
+    // installRoutable with the pack's precomputed SCC must run before any node appends.
+    map.highway = installHighwayLayout(map);
+    installRoutable(map, { precomputed: map.precomputed });
+    if (!map.flips) placeFlipsCorner(map);
+    map._polished = true;
+    return map;
+  }
   map.connect = connectMap(map);
   map.highway = installHighwayLayout(map);
   map.color = buildMapColor(map);
