@@ -81,8 +81,11 @@ export function roadWidth(e) {
 export function laneOffset(e, dir, lane) {
   const l = edgeLanes(e), w = laneWidth(e), n = dir === 1 ? l.f : l.b;
   const k = Math.max(0, Math.min(Math.max(0, n - 1), lane | 0));
-  if (l.f && l.b) return (l.ct ? w / 2 : 0) + (k + 0.5) * w; // two-way: right of the centre line
-  return (k + 0.5 - n / 2) * w; // one-way: lanes centred on the way
+  let off;
+  if (l.f && l.b) off = (l.ct ? w / 2 : 0) + (k + 0.5) * w; // two-way: right of the centre line
+  else off = (k + 0.5 - n / 2) * w; // one-way: lanes centred on the (possibly shifted) way
+  const sh = e?.sh || 0;
+  return off + (dir === 1 ? sh : -sh);
 }
 /** Right-hand unit normal of travel from A to B in screen space (y down). */
 export function rightNormal(ax, ay, bx, by) {

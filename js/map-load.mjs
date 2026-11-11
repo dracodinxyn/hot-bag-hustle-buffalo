@@ -5,6 +5,10 @@
  * Edge order is preserved, so edge indices (saved routes, signals) are identical to the full pack.
  * Built by tools/split-map.mjs from the full pack.
  */
+import { connectMap } from './map-connect.mjs';
+import { installHighwayLayout } from './highway.mjs';
+import { buildMapColor } from './map-color.mjs';
+
 export const MAP_PARTS = Object.freeze(['./data/buffalo-map.part1.json', './data/buffalo-map.part2.json']);
 
 export function stitchMap(p1, p2) {
@@ -31,4 +35,15 @@ export async function loadMapPack(fetchFn = fetch) {
     return r.json();
   }));
   return stitchMap(a, b);
+}
+
+/** Finish roads, normalize highway lanes / medians, and build the colourful land layer.
+ *  Called by the game after loadMapPack / stitchMap so the shipped pack stays 1:1. */
+export function polishMap(map) {
+  if (!map || map._polished) return map;
+  map.connect = connectMap(map);
+  map.highway = installHighwayLayout(map);
+  map.color = buildMapColor(map);
+  map._polished = true;
+  return map;
 }

@@ -5,6 +5,7 @@
  * All paths are batched by style so a phone draws a few dozen strokes per frame, not thousands.
  */
 import { edgeLanes, laneWidth, roadWidth, laneOffset, rightNormal, roadStyle, hasPaint, isFreeway, isRamp, rank, speedLimit, routeShield, lanesFor } from './roads.mjs';
+import { shiftedEnds } from './highway.mjs';
 
 const KIND_ORDER = ['service', 'local', 'collector', 'arterial', 'ramp', 'freeway'];
 const SIGN_CELL = 320, SHIELD_CELL = 900, GRID = 250;
@@ -75,7 +76,7 @@ export function drawRoads(c, map, eids, z, decor, view) {
       const e = map.edges[ei], st = roadStyle(e), w = Math.max(MIN_PX[st.kind] / z, roadWidth(e));
       const k = KIND_ORDER.indexOf(st.kind) * 1000 + Math.round(w * 4);
       let g = groups.get(k); if (!g) { g = { st, w, segs: [] }; groups.set(k, g); }
-      const A = map.nodes[e.a], B = map.nodes[e.b];
+      const [A, B] = shiftedEnds(map, e);
       g.segs.push(A.x, A.y, B.x, B.y);
     }
     const keys = [...groups.keys()].sort((a, b) => a - b);
@@ -91,7 +92,7 @@ export function drawRoads(c, map, eids, z, decor, view) {
     const yellow = [], white = [], whiteDash = [], arrows = [];
     for (const ei of sorted) {
       const e = map.edges[ei];
-      const A = map.nodes[e.a], B = map.nodes[e.b];
+      const [A, B] = shiftedEnds(map, e);
       const L = Math.hypot(B.x - A.x, B.y - A.y); if (L < 2) continue;
       const l = edgeLanes(e), w = laneWidth(e), nrm = rightNormal(A.x, A.y, B.x, B.y);
       const paint = hasPaint(e);

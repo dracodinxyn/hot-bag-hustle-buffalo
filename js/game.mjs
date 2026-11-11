@@ -28,10 +28,12 @@ import { AI_DRIVER_ID, isAiDriver, beepPattern } from './ai-driver.mjs';
 import { carCostFor, modelUnlocked, MODEL_UNLOCK_GRADE, MODEL_DELIVERY_MS, DEALER_EXCUSES, garageSlots, slotCost, MAX_SLOTS, stageCertCost, stageShopMs, stagePartsReady, UPGRADES, upgradeCost, crateCost, carAssetValue } from './progression.mjs';
 import { createAmbient, stepAmbient, ambientPose, carGrade, viewBox, VIEW_MARGIN_M, AMB_SCALE } from './ambient-traffic.mjs';
 import { buildRoadDecor, drawRoads, drawShields, drawSpeedSigns } from './road-render.mjs';
+import { drawMapColor } from './map-color.mjs';
+import { drawMedians } from './highway.mjs';
 import { laneOffset, lanesFor, rightNormal, rank } from './roads.mjs';
 import { fleetCrashPlan, fleetCrashReport } from './collisions.mjs';
 import { migrateMapFrame } from './map-frame.mjs';
-import { loadMapPack } from './map-load.mjs';
+import { loadMapPack, polishMap } from './map-load.mjs';
 import { buildSignals, signalState, edgeAxis, proceedAt } from './signals.mjs';
 import { drawCarSprite, PLAYER_KINDS, carDims } from './car-sprites.mjs';
 import { speedScaleAt, BASE_SPEED_SCALE, TURBOS, TURBO_TOKEN_PRICE, TURBO_REACTIONS, ensureTurbo, grantTurbo, activateTurbo, activeTurbo, pruneTurbos, turboMultAt } from './turbo.mjs';
@@ -919,15 +921,19 @@ function worldView() {
 function draw() {
   const c = cx();
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
-  c.fillStyle = '#20251f';
+  c.fillStyle = '#4faa4a';
   c.fillRect(0, 0, VW, VH);
   c.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * (VW / 2 - cam.x * cam.z), DPR * (VH / 2 - cam.y * cam.z));
   const view = worldView();
   const pad = 80;
   const eids = edgesInAABB(EDGE_GRID, view.minX - pad, view.minY - pad, view.maxX + pad, view.maxY + pad);
   // R8: roads from OSM tags — lane-count widths, class styling, bridges, lane paint, arrows.
-  if (cam.z < ROAD_CACHE_MAX_Z) drawRoadCache(c, view); // zoomed out: thousands of streets, cached bitmap
-  else drawRoads(c, MAP, eids, cam.z, ROAD_DECOR, view);
+  if (cam.z < ROAD_CACHE_MAX_Z) drawRoadCache(c, view); // zoomed out: streets + colour, cached bitmap
+  else {
+    drawMapColor(c, MAP, view, cam.z);
+    drawRoads(c, MAP, eids, cam.z, ROAD_DECOR, view);
+    drawMedians(c, MAP, view, cam.z);
+  }
   c.lineCap = 'butt';
   // traffic signals (wall-clock cycle) — small icons
   if (SIGNALS && cam.z > 0.3) {
@@ -1100,8 +1106,11 @@ function drawRoadCache(c, view) {
     const g = cvs.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cvs.width, cvs.height);
     g.setTransform(res, 0, 0, res, -minX * res, -minY * res);
+    const cacheView = { minX, minY, maxX: minX + ww, maxY: minY + wh };
+    drawMapColor(g, MAP, cacheView, z);
     const ids = edgesInAABB(EDGE_GRID, minX - 40, minY - 40, minX + ww + 40, minY + wh + 40);
-    drawRoads(g, MAP, ids, z, ROAD_DECOR, { minX, minY, maxX: minX + ww, maxY: minY + wh });
+    drawRoads(g, MAP, ids, z, ROAD_DECOR, cacheView);
+    drawMedians(g, MAP, cacheView, z);
     roadCache = { cvs, z, minX, minY, ww, wh };
   }
   c.drawImage(roadCache.cvs, roadCache.minX, roadCache.minY, roadCache.ww, roadCache.wh);
@@ -1149,7 +1158,7 @@ function drawGps(force = false) {
   if (!layer || layer.key !== key) {
     const image = document.createElement('canvas'); image.width = canvas.width; image.height = canvas.height;
     const bg = image.getContext('2d'); bg.setTransform(dpr, 0, 0, dpr, 0, 0);
-    bg.fillStyle = '#171d2c'; bg.fillRect(0, 0, w, h);
+    bg.fillStyle = '#4faa4a'; bg.fillRect(0, 0, w, h);
     drawCityRoads(bg, MAP, fit, null, gpsExpanded); // city roads only; no per-edge traffic scan
     layer = { key, image }; gpsLayers.set(canvas, layer);
   }
@@ -1899,7 +1908,7 @@ function wireUi() {
 
 async function boot() {
   $('loading').textContent = 'Loading Buffalo map…';
-  MAP = await loadMapPack(); // two parts, stitched (js/map-load.mjs)
+  MAP = polishMap(await loadMapPack()); // stitch the pack, then finish roads / colour
   ADJ = buildAdjacency(MAP);
   EDGE_GRID = buildEdgeGrid(MAP);
   POI_GRID = buildPoiGrid(MAP.pois);

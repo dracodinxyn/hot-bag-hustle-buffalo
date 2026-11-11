@@ -1,3 +1,4 @@
+import { drawCityColor } from './map-color.mjs';
 /** GPS renderer: CSS pixel geometry, capped backing DPR, aspect-preserving city fit. */
 export function fitCity(bounds, width, height, padding = 12, top = 0, bottom = 0) {
   const dw = Math.max(1, bounds.maxX - bounds.minX), dh = Math.max(1, bounds.maxY - bounds.minY);
@@ -23,10 +24,11 @@ export function drawCityRoads(g, map, fit, congestionAt, expanded) {
     const a = map.nodes[e.a], b = map.nodes[e.b];
     g.moveTo(a.x * s + ox, a.y * s + oy); g.lineTo(b.x * s + ox, b.y * s + oy);
   };
+  if (map.color) drawCityColor(g, map, fit);
   // Every road edge, not disconnected sampled specks. Major roads over local grid.
   g.lineCap = 'round'; g.lineJoin = 'round';
   for (const major of [false, true]) {
-    g.strokeStyle = major ? '#a4aab8' : '#596275';
+    g.strokeStyle = major ? '#2a2e35' : '#5a5248';
     g.lineWidth = major ? (expanded ? 1.3 : 0.7) : (expanded ? 0.55 : 0.3);
     g.beginPath();
     for (const e of map.edges) if (isMajorRoad(e) === major) segment(e);

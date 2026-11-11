@@ -26,6 +26,7 @@
 import { hashSeed } from './comedy.mjs';
 import { signalState, edgeAxis } from './signals.mjs';
 import { edgeLanes, lanesFor, laneOffset, rightNormal, speedLimit, rank, isFreeway, isRamp, roadWidth } from './roads.mjs';
+import { shiftedEnds } from './highway.mjs';
 import { carDims } from './car-sprites.mjs';
 import { ambientCrashRoll, crashAllowed, recordCrash, crashLine, CRASH_HOLD_MS, RUBBERNECK_M, RUBBERNECK_MUL } from './collisions.mjs';
 
@@ -108,8 +109,10 @@ function nodeInfo(map) {
       if (j === i) continue; const f = map.edges[j], d2 = oneDir(f);
       const C = map.nodes[f.a], D = map.nodes[f.b], h2 = Math.atan2((D.y - C.y) * d2, (D.x - C.x) * d2);
       if (Math.abs(wrap(h1 - h2)) < 2.6) continue;
+      const [sA, sB] = shiftedEnds(map, e), [sC, sD] = shiftedEnds(map, f);
+      const sM = { x: (sA.x + sB.x) / 2, y: (sA.y + sB.y) / 2 };
       const need = (roadWidth(e) + roadWidth(f)) / 2 - 2;
-      if (Math.min(segD(M, C, D), segD(A, C, D), segD(B, C, D)) < need && segD(M, C, D) < need + 6) { sq[i] = 1; break; }
+      if (Math.min(segD(sM, sC, sD), segD(sA, sC, sD), segD(sB, sC, sD)) < need && segD(sM, sC, sD) < need + 6) { sq[i] = 1; break; }
     }
   });
   I = { R, deg, canon, sq };
