@@ -36,7 +36,7 @@ export const BUILTIN_FLAVOR = Object.freeze({
     F('pedestrianShout', 'Take the 190!'),
     F('pedestrianShout', 'Fish fry Friday!!'),
     F('pedestrianShout', 'Beef on weck, hon!'),
-    F('pedestrianShout', 'Table’s already smashed!'),
+    F('pedestrianShout', 'Leave the folding tables alone!'),
     F('pedestrianShout', 'Get your loganberry!'),
     F('pedestrianShout', 'Who let this guy on Hertel?'),
     F('pedestrianShout', 'Sorry! (I’m from Fort Erie!)'),
@@ -55,7 +55,7 @@ export const BUILTIN_FLAVOR = Object.freeze({
   randomEvent: Object.freeze([
     F('randomEvent', 'Snowvember Remembers Itself', 'A lake-effect band sat on South Buffalo and refused to leave. Locals: “it’s not even that bad.” Trip pay +40%.', { id: 'nov-snowvember', payMul: 1.4, mins: 30, month: 11 }),
     F('randomEvent', 'It’s Not Even That Bad', 'Fourteen inches since breakfast. A guy in shorts is calling it “a dusting.” Hazard pay anyway.', { id: 'ever-dusting', payMul: 1.25, mins: 20 }),
-    F('randomEvent', 'Sunday In Orchard Park', 'Table-smashing started at 9 a.m. The 219 is a pilgrimage. Leave extra time. Tips +35%.', { id: 'sep-mafia', payMul: 1.35, mins: 25, month: 9 }),
+    F('randomEvent', 'Sunday In Orchard Park', 'Tailgates started at 9 a.m. The 219 is a pilgrimage. Leave the folding tables alone. Leave extra time. Tips +35%.', { id: 'sep-mafia', payMul: 1.35, mins: 25, month: 9 }),
     F('randomEvent', 'Blue Cheese Summit', 'A ranch-on-wings incident went to city court. Blue cheese won in a landslide. Celebratory orders +20%.', { id: 'ever-bleu', payMul: 1.2, mins: 15 }),
     F('randomEvent', 'Loganberry Shortage', 'The red drink vanished from coolers. People are bargaining with sponge candy. Chaos, then profit.', { id: 'ever-logan', cashMin: 8, mins: 1 }),
     F('randomEvent', 'Pizza Log Diplomacy', 'A driver crossed the Peace Bridge with a tray of pizza logs. Canada sent a polite thank-you and a twenty.', { id: 'ever-logs', cashMin: 7, mins: 1, xp: 15 }),
@@ -73,7 +73,7 @@ export const BUILTIN_FLAVOR = Object.freeze({
     F('loadingTip', 'Parking the garage by the grain elevators. Cheerios smell included.'),
     F('loadingTip', 'Calibrating potholes on the 33. Derek the pothole says hi.'),
     F('loadingTip', 'Packing loganberry and sponge candy for the road.'),
-    F('loadingTip', 'Go Bills. Table already smashed. Map almost ready.'),
+    F('loadingTip', 'Go Bills. Leave the folding tables alone. Map almost ready.'),
     F('loadingTip', 'Reminding the UI: it’s pop, not soda.'),
   ]),
   neighborhoodLabel: Object.freeze([
@@ -96,7 +96,7 @@ export const BUILTIN_FLAVOR = Object.freeze({
     F('roadstarReaction', 'Deb from dispatch. Was that a car or a rocket?? It went OVER the 33 bus. The bus is fine. The bus has seen things.'),
     F('roadstarReaction', 'Sal. That’s a Teslo Roadstar. No, I will not say the other name. The boosters are “for science.” I hid the receipt in a beef-on-weck wrapper.'),
     F('roadstarReaction', 'Mom. Honey I saw a red blur on the 190 and then I smelled Cheerios and ozone. Park it next to the garage. Not in the garage. The garage has feelings.'),
-    F('roadstarReaction', 'Deb. A guy in Orchard Park tried to smash a table in honor of the Roadstar. He missed. The table is a hero.'),
+    F('roadstarReaction', 'Deb. A guy in Orchard Park offered the Roadstar a folding table. We told him the table is a hero and we don’t smash them anymore.'),
   ]),
 });
 
@@ -113,16 +113,139 @@ let TABLES = cloneTables(BUILTIN_FLAVOR);
 export function flavorSlots() { return SLOTS; }
 export function flavorTables() { return TABLES; }
 
-/** Merge a ready-made inside-jokes table (same slot names) into the live tables. Dedupe on text. */
+/** Known neighborhood pin locations (lat, lon). JSON labels often have text only. */
+const NEIGHBORHOOD_PINS = Object.freeze({
+  'orchard park': { lat: 42.7676, lon: -78.7439 },
+  'northtowns': { lat: 42.978, lon: -78.80 },
+  'southtowns': { lat: 42.852, lon: -78.82 },
+  'elevator alley': { lat: 42.8699, lon: -78.8674 },
+  'elmwood': { lat: 42.9165, lon: -78.8770 },
+  'hertel': { lat: 42.9422, lon: -78.8645 },
+  'chip': { lat: 42.8914, lon: -78.8733 },
+  'delaware park': { lat: 42.9350, lon: -78.8470 },
+  'canalside': { lat: 42.8774, lon: -78.8772 },
+  'lovejoy': { lat: 42.9020, lon: -78.8185 },
+  'cheektav': { lat: 42.908, lon: -78.754 },
+  'tonawanda': { lat: 42.986, lon: -78.880 },
+  'kenmore': { lat: 42.9654, lon: -78.8700 },
+  'broadway': { lat: 42.8953, lon: -78.8380 },
+  'fillmore': { lat: 42.8953, lon: -78.8380 },
+  'garage party': { lat: 42.858, lon: -78.830 },
+  'first ward': { lat: 42.8699, lon: -78.8674 },
+  'allentown': { lat: 42.8995, lon: -78.8760 },
+  'riverside': { lat: 42.958, lon: -78.910 },
+  'black rock': { lat: 42.938, lon: -78.906 },
+  'university': { lat: 42.955, lon: -78.820 },
+  'south buffalo': { lat: 42.845, lon: -78.825 },
+});
+
+/** Game lines may mention a banned phrase only to refuse it; keep the joke, drop the words. */
+export function sanitizeGameText(text) {
+  return String(text || '').replace(/Buffalo wings/gi, 'the other name');
+}
+
+export function pinForNeighborhood(text) {
+  const s = String(text || '').toLowerCase();
+  for (const [k, pin] of Object.entries(NEIGHBORHOOD_PINS)) {
+    if (s.includes(k)) return pin;
+  }
+  return null;
+}
+
+const SENDER_KEYS = Object.freeze({
+  mom: 'mom', deb: 'deb', sal: 'sal', nonna: 'nonna', tony: 'tony',
+  city: 'city', customer: 'customer', bills: 'bills', ray: 'bills',
+  'uncle ray': 'bills', dispatch: 'deb', mechanic: 'sal',
+});
+
+export function normalizeSender(raw) {
+  if (!raw) return undefined;
+  const s = String(raw).trim().toLowerCase();
+  if (SENDER_KEYS[s]) return SENDER_KEYS[s];
+  for (const [k, v] of Object.entries(SENDER_KEYS)) {
+    if (s.includes(k)) return v;
+  }
+  return s.replace(/[^a-z0-9]+/g, '') || undefined;
+}
+
+/**
+ * Table smashing is a Buffalo joke only — never a cash, tip, speed, or hustle reward.
+ * Narrative shouts / quotes may mention tables; rewarded random events may not.
+ */
+export function isTableSmashReward(joke, line) {
+  const blob = `${joke?.id || ''} ${joke?.topic || ''} ${joke?.joke || ''} ${line?.slot || ''} ${line?.title || ''} ${line?.text || ''} ${line?.effect || ''} ${line?.id || ''}`.toLowerCase();
+  const smash = /table[-\s]smash|smash(?:ing|ed)? (?:a |the )?(?:folding )?table|jump(?:ing)? through (?:a |the )?(?:folding )?table|get the table|tables broke/.test(blob);
+  if (!smash) return false;
+  if ((line?.slot || '') !== 'randomEvent') return false;
+  const reward = line?.payMul != null && Number(line.payMul) !== 1
+    || line?.tipMul != null && Number(line.tipMul) !== 1
+    || line?.spd != null && Number(line.spd) !== 1
+    || /paymul|tipmul|\+\s*\d|bonus|reward|cash|hustle|tips?\s*\+/.test(`${line?.effect || ''} ${JSON.stringify(line?.mods || {})}`.toLowerCase());
+  return !!reward;
+}
+
+/** Flatten the team-file array-of-jokes shape, or accept an already-slotted object. */
+export function normalizeInsideJokes(json) {
+  const out = {};
+  for (const k of SLOTS) out[k] = [];
+  if (!json || typeof json !== 'object') return out;
+  const jokes = Array.isArray(json) ? json : Array.isArray(json.jokes) ? json.jokes : null;
+  if (jokes) {
+    for (const joke of jokes) {
+      for (const line of joke.lines || []) {
+        const slot = line.slot;
+        if (!SLOTS.includes(slot)) continue;
+        if (isTableSmashReward(joke, line)) continue;
+        const rec = {
+          slot,
+          text: sanitizeGameText(line.text || line.name || line.line || ''),
+          sender: normalizeSender(line.sender),
+          title: line.title,
+          jokeId: joke.id,
+          topic: joke.topic,
+        };
+        if (line.id) rec.id = line.id;
+        // Never promote a table-smash effect into a pay / tip multiplier.
+        if (slot === 'randomEvent') rec.payMul = 1;
+        if (slot === 'neighborhoodLabel') {
+          const pin = pinForNeighborhood(rec.text);
+          if (pin) { rec.lat = line.lat ?? pin.lat; rec.lon = line.lon ?? pin.lon; }
+          if (line.lat != null) rec.lat = line.lat;
+          if (line.lon != null) rec.lon = line.lon;
+        }
+        if (rec.text) out[slot].push(rec);
+      }
+    }
+    return out;
+  }
+  const incoming = json.slots || json;
+  for (const k of SLOTS) {
+    const add = incoming[k];
+    if (!Array.isArray(add)) continue;
+    for (const row of add) {
+      const rec = typeof row === 'string' ? { slot: k, text: sanitizeGameText(row) } : { slot: k, ...row, text: sanitizeGameText(row.text || row.name || row.line || '') };
+      if (isTableSmashReward(null, rec)) continue;
+      if (k === 'randomEvent' && isTableSmashReward({ id: rec.jokeId, joke: rec.text }, rec)) continue;
+      if (k === 'neighborhoodLabel' && (rec.lat == null || rec.lon == null)) {
+        const pin = pinForNeighborhood(rec.text);
+        if (pin) { rec.lat = rec.lat ?? pin.lat; rec.lon = rec.lon ?? pin.lon; }
+      }
+      if (rec.sender) rec.sender = normalizeSender(rec.sender);
+      if (rec.text) out[k].push(rec);
+    }
+  }
+  return out;
+}
+
+/** Merge a ready-made inside-jokes table (array-of-jokes or slotted) into the live tables. Dedupe on text. */
 export function applyInsideJokes(json) {
   if (!json || typeof json !== 'object') return TABLES;
-  const incoming = json.slots || json;
+  const incoming = normalizeInsideJokes(json);
   for (const k of SLOTS) {
     const add = incoming[k];
     if (!Array.isArray(add) || !add.length) continue;
     const seen = new Set(TABLES[k].map((x) => (x.text || x.name || '').trim()));
-    for (const row of add) {
-      const rec = typeof row === 'string' ? { slot: k, text: row } : { slot: k, ...row, text: row.text || row.name || row.line || '' };
+    for (const rec of add) {
       if (!rec.text || seen.has(rec.text.trim())) continue;
       seen.add(rec.text.trim());
       TABLES[k].push(Object.freeze(rec));
@@ -202,14 +325,17 @@ export function drawNeighborhoodLabels(c, map, view, z = 1) {
 
 /** Extra random-event records (for merging into the calendar at boot). */
 export function flavorEvents() {
-  return (TABLES.randomEvent || []).map((r) => ({
-    id: r.id || ('flav-' + (r.text || '').slice(0, 16).replace(/\W+/g, '-').toLowerCase()),
-    title: r.title || r.text.split('.')[0].slice(0, 48),
-    text: r.text,
-    payMul: r.payMul ?? 1,
-    cashMin: r.cashMin ?? 0,
-    xp: r.xp ?? 0,
-    mins: r.mins ?? 20,
-    month: r.month || null,
-  }));
+  return (TABLES.randomEvent || []).map((r) => {
+    const smash = isTableSmashReward({ id: r.id, joke: r.text }, { slot: 'randomEvent', ...r });
+    return {
+      id: r.id || ('flav-' + (r.text || '').slice(0, 16).replace(/\W+/g, '-').toLowerCase()),
+      title: r.title || r.text.split('.')[0].slice(0, 48),
+      text: r.text,
+      payMul: smash ? 1 : (r.payMul ?? 1),
+      cashMin: smash ? 0 : (r.cashMin ?? 0),
+      xp: smash ? 0 : (r.xp ?? 0),
+      mins: r.mins ?? 20,
+      month: r.month || null,
+    };
+  });
 }

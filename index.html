@@ -207,6 +207,24 @@ body.turbo-on header.dash{box-shadow:0 0 18px #ff5a1f}
 .pold{font-size:12px;border-bottom:1px dashed #333;padding:5px 2px;color:#cfc8b8}.pold b{color:#fff}
 @media (prefers-reduced-motion:reduce){#phone{transition:none}#phoneBtn.buzz,#nextGoal.tut,.ytile.twin{animation:none}}
 @media (prefers-reduced-motion:reduce){.bagel,.snow,#turboFx::before,#turboFx i,.tick.turbo{animation:none}}
+
+#driveHud{position:fixed;left:0;right:0;bottom:0;z-index:24;pointer-events:none;padding:8px 10px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:8px}
+#driveHud[hidden]{display:none}
+#driveHint,#drivePop{pointer-events:none;background:#000c;color:#fff6c9;border:2px solid #000;border-radius:10px;padding:6px 10px;font:700 13px system-ui;text-align:center;max-width:min(520px,94vw)}
+#drivePop:empty{display:none}
+#driveStick,#driveRow{pointer-events:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#driveStick button,#driveRow button{min-width:88px;min-height:56px;border:3px solid #000;border-radius:14px;font:800 16px var(--stencil);letter-spacing:.06em;background:#f3d26a;color:#111;box-shadow:0 3px 0 #000}
+#drvBrake{background:#e8a0a0}#drvHonk{background:#9ec4f5}#drvGas{background:#8fd18f}#drvExit{background:#ddd}
+#interview{position:fixed;inset:0;z-index:40;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}
+#interview[hidden]{display:none}
+#interview .ibox{background:#16181d;border:3px solid #000;outline:2px solid #c9a227;border-radius:16px;max-width:520px;width:min(520px,96vw);max-height:86vh;overflow:auto;padding:16px 16px 12px;color:#fff;box-shadow:0 16px 40px #000a}
+#interview h2{font:18px var(--stencil);letter-spacing:.06em;color:var(--haz);margin:0 0 8px}
+#interview .ivq{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+#interview .ivq .btn{text-align:left;white-space:normal;min-height:44px}
+#interview .ivacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#interview .ivsaid{margin:6px 0;padding-left:18px;color:#cfc8b8}
+#drvFab{position:fixed;right:12px;bottom:72px;z-index:18;min-width:52px;min-height:52px;border:3px solid #000;border-radius:16px;background:#f3d26a;font:800 14px var(--stencil);box-shadow:0 3px 0 #000}
+@media (max-width:600px){#driveStick button{min-width:30vw;min-height:64px;font-size:18px}}
 </style>
 </head>
 <body>
@@ -264,6 +282,30 @@ body.turbo-on header.dash{box-shadow:0 0 18px #ff5a1f}
   </div>
 </section>
 <div id="turboFx" aria-hidden="true"><b>TURBO</b><i></i></div>
+
+<div id="driveHud" hidden>
+  <div id="driveHint">Easy steer · GAS to go · HONK is the funny button</div>
+  <div id="drivePop"></div>
+  <div id="driveStick">
+    <button type="button" id="drvBrake">BRAKE</button>
+    <button type="button" id="drvHonk">HONK</button>
+    <button type="button" id="drvGas">GAS</button>
+  </div>
+  <div id="driveRow">
+    <button type="button" id="drvTap">One-tap steer: ON</button>
+    <button type="button" id="drvExit">Hand it back</button>
+  </div>
+</div>
+<section id="interview" hidden role="dialog" aria-modal="true" aria-labelledby="ivTitle" aria-hidden="true">
+  <div class="ibox">
+    <h2 id="ivTitle">Interview</h2>
+    <div id="ivBody"></div>
+    <div class="ivacts">
+      <button type="button" class="btn g" id="ivAnyway" data-ivanyway="1">Hire anyway</button>
+      <button type="button" class="btn" data-ivclose="1">Not now</button>
+    </div>
+  </div>
+</section>
 <div class="toast" id="toast" hidden></div>
 <script type="module">
 import './js/game.mjs';
@@ -287,6 +329,8 @@ document.getElementById('how').onclick = () => modal(`<h2>How to play</h2><p><b>
 <p>🚗 Buy cars, pave lot spots, hire drivers (🟢 = on shift now). Later cars are pricey, need shop grades, and may take hours to “arrive from Sal’s cousin.”</p>
 <p>🧩 Sidequests (real wait time), junkyard crates and booster packs give parts. Stage N needs every part at level N, plus Sal’s certification fee and real shop time.</p>
 <p>🚦 Traffic is real cars on the road: bumper-to-bumper in jams, sparse when clear. Signals cycle on the wall clock — your fleet stops at reds too, and ETAs include it.</p>
+<p>🕹️ <b>Drive it yourself:</b> optional, and easy. Tap Drive on a mid-delivery car (or Deb’s text). Arrows or WASD on a keyboard; on a phone, hold GAS — we steer for you. HONK is the funny button. You cannot fail; if you wander off the road the car finds its way back. Manual drops pay +50% and a tip if you’re fast. Everyone else keeps hustling.</p>
+<p>🎤 <b>Driver interviews:</b> after the first 1-tap hire, new applicants answer 2–3 goofy questions (including a cartoony drug-test dodge). Or just hit <b>Hire anyway</b>. Every driver gets a unique skill and a quirk.</p>
 <p>🥯 Bagel Pass: free seasonal tiers. XP from daily/weekly tasks, clock-ins and goals. 🔥 Hot Tokens open booster packs (odds shown) or buy Turbo boosters (×5/×10/×25 driving speed; highest one wins).</p>
 <p>📣 Random events rotate monthly. 📊 Stats tab tracks wealth, $/min, miles and more.</p>
 <p>📦 Offline trips fill a capped 8h stash — tap Collect. 🏈 Bills boost: 2× net food profit + clear simulated traffic when the official page shows a live label (live markup unverified).</p>

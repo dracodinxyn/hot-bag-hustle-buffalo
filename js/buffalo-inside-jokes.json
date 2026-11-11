@@ -1,0 +1,1795 @@
+[
+  {
+    "id": "lake-effect",
+    "topic": "weather",
+    "joke": "Lake effect snow: three feet on one street, sunshine on the next",
+    "why": "Cold air over warm Lake Erie dumps narrow bands of snow on the Southtowns while the Northtowns get flurries.",
+    "source": "https://en.wikipedia.org/wiki/Lake-effect_snow",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "City",
+        "text": "LAKE EFFECT WARNING: Southtowns get 3 feet. Northtowns get \"a dusting.\" Northtowns will still complain."
+      },
+      {
+        "slot": "randomEvent",
+        "title": "Lake Effect Band",
+        "text": "A snow band parks over the Southtowns like it pays rent.",
+        "effect": "Southtowns trips take 2× as long but pay +50% \"hazard tips\"; Northtowns normal."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "It's sunny in Amherst!"
+      }
+    ]
+  },
+  {
+    "id": "snowvember",
+    "topic": "weather",
+    "joke": "Snowvember 2014: up to seven feet of snow in a few days",
+    "why": "The November 2014 lake-effect storm buried the Southtowns and got the nickname Snowvember.",
+    "source": "https://en.wikipedia.org/wiki/November_13%E2%80%9321,_2014_North_American_winter_storm",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Mom",
+        "text": "Remember Snowvember? Your father shoveled the roof and then the roof shoveled him."
+      },
+      {
+        "slot": "randomEvent",
+        "title": "Snowvember Flashback",
+        "text": "Seven feet in the forecast. Everyone buys bread, milk and a second shovel.",
+        "effect": "All drivers slow 40% for 10 min; grocery runs pay 3×."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "If the snow is taller than the car, it is not a delivery. It is an expedition. Pay accordingly."
+      }
+    ]
+  },
+  {
+    "id": "blizzard-77",
+    "topic": "weather",
+    "joke": "The Blizzard of '77 is still the measuring stick",
+    "why": "Older Buffalonians compare every storm to the Blizzard of 1977.",
+    "source": "https://en.wikipedia.org/wiki/Blizzard_of_1977",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Nonna",
+        "text": "This is nothing. In '77 I walked to the store on top of the cars."
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "I've driven in worse. I was born in the Blizzard of '77. Technically I'm still in it."
+      }
+    ]
+  },
+  {
+    "id": "blizzard-2022",
+    "topic": "weather",
+    "joke": "The Christmas 2022 blizzard and neighbors digging each other out",
+    "why": "The December 2022 blizzard stranded thousands; neighbors sheltered strangers and dug out cars.",
+    "source": "https://en.wikipedia.org/wiki/December_2022_North_American_winter_storm",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Deb",
+        "text": "Driver #3 is stuck. Three strangers are already pushing. One of them brought chili."
+      },
+      {
+        "slot": "randomEvent",
+        "title": "Good Neighbor Push",
+        "text": "A stuck car gets pushed out by six strangers in pajama pants.",
+        "effect": "Instantly frees one stuck/delayed car; +5 morale to all drivers."
+      }
+    ]
+  },
+  {
+    "id": "griffin-sixpack",
+    "topic": "weather",
+    "joke": "\"Stay inside, grab a six-pack\" — the mayor's blizzard advice",
+    "why": "Former Mayor Jimmy Griffin's famous 1985 storm advice is quoted every winter.",
+    "source": "https://wyrk.com/buffalo-sayings/",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "City",
+        "text": "Official storm advice: stay home, grab a six-pack and watch a good football game. Deliveries still allowed because of course."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Storm tip: the best snow plan is a full fridge and a Bills game."
+      }
+    ]
+  },
+  {
+    "id": "shorts-at-50",
+    "topic": "weather",
+    "joke": "Shorts come out the first day it hits 50°F",
+    "why": "After winter, 50 degrees counts as a heat wave.",
+    "source": "http://www.voy.com/170110/4/69.html",
+    "lines": [
+      {
+        "slot": "pedestrianShout",
+        "text": "It's 50! Shorts weather!"
+      },
+      {
+        "slot": "randomEvent",
+        "title": "First 50-Degree Day",
+        "text": "The whole city wears shorts at once. Patios open. Nobody works.",
+        "effect": "Ice cream and wing orders +100% for 15 min; driver morale +10."
+      },
+      {
+        "slot": "roadstarReaction",
+        "text": "A shirtless guy in March just high-fived the Roadstar."
+      }
+    ]
+  },
+  {
+    "id": "snow-in-april",
+    "topic": "weather",
+    "joke": "It snows in April, and sometimes May",
+    "why": "Snow after Easter surprises nobody in Buffalo except the tulips.",
+    "source": "https://wyrk.com/buffalo-sayings/",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Sal",
+        "text": "Don't take the snow tires off. It's April. April is a liar."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Never trust a warm week in April. Keep the brush in the car."
+      }
+    ]
+  },
+  {
+    "id": "winter-coat",
+    "topic": "weather",
+    "joke": "The winter coat never leaves the front closet",
+    "why": "Locals keep winter gear handy year round.",
+    "source": "http://ceciliaissogreat.blogspot.com/2005/09/its-funny-because-its-true.html",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "I keep a parka in the trunk. It's July. You don't know my life."
+      }
+    ]
+  },
+  {
+    "id": "rock-salt",
+    "topic": "weather",
+    "joke": "Rock salt is on every grocery list",
+    "why": "Salt for the driveway is a household staple.",
+    "source": "http://www.voy.com/170110/4/69.html",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Mom",
+        "text": "Pick up milk, bread and four bags of rock salt. In that order of importance: salt, salt, salt, milk."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Salt the sidewalk, Gary!"
+      }
+    ]
+  },
+  {
+    "id": "thermostat",
+    "topic": "weather",
+    "joke": "Gasp if anyone sets the thermostat over 70",
+    "why": "Buffalo households run cool and wear sweaters instead.",
+    "source": "https://www.reddit.com/r/Buffalo/comments/sk4voa/what_are_the_unwritten_rules_of_buffalo/",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Nonna",
+        "text": "Who touched the thermostat?? It says 71. Are we made of money? Put on a sweater."
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "My last car had heated seats. I never used them. I'm from here."
+      }
+    ]
+  },
+  {
+    "id": "halloween-snow",
+    "topic": "weather",
+    "joke": "Trick-or-treating in snowsuits",
+    "why": "Costumes are planned to fit over a snowsuit.",
+    "source": "http://ceciliaissogreat.blogspot.com/2005/09/its-funny-because-its-true.html",
+    "lines": [
+      {
+        "slot": "loadingTip",
+        "text": "Halloween costume tip: it has to fit over a snowsuit."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "I'm a ghost. In a parka."
+      }
+    ]
+  },
+  {
+    "id": "bills-mafia",
+    "topic": "sports",
+    "joke": "Bills Mafia: the fan base that donates to rivals' charities",
+    "why": "Bills fans call themselves Bills Mafia and famously flood charities with donations after big wins.",
+    "source": "https://en.wikipedia.org/wiki/Bills_Mafia",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Deb",
+        "text": "Bills won. Bills Mafia already donated $40k to the other team's QB's charity. Out of spite. Lovingly."
+      },
+      {
+        "slot": "randomEvent",
+        "title": "Bills Mafia Thank-You",
+        "text": "The city donates to a random charity to say thanks. Your drivers chip in.",
+        "effect": "Lose $1 per driver, gain +10% rating for 30 min."
+      }
+    ]
+  },
+  {
+    "id": "table-smashing",
+    "topic": "sports",
+    "joke": "Tailgaters jumping through folding tables",
+    "why": "Smashing folding tables became a viral Bills tailgate ritual around 2015 (the team discourages it).",
+    "source": "https://www.si.com/onsi/athlete-lifestyle/news/why-do-buffalo-bills-fans-break-tables",
+    "lines": [
+      {
+        "slot": "pedestrianShout",
+        "text": "GET THE TABLE!"
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Special skill? I can fold a table really fast. Usually after it's broken."
+      },
+      {
+        "slot": "roadstarReaction",
+        "text": "The Roadstar backflipped over a tailgate and three folding tables broke out of respect."
+      }
+    ]
+  },
+  {
+    "id": "go-bills",
+    "topic": "sports",
+    "joke": "\"Go Bills\" works as hello, goodbye and thank you",
+    "why": "Locals use \"Go Bills!\" as an all-purpose greeting.",
+    "source": "https://en.wikipedia.org/wiki/Buffalo_Bills",
+    "lines": [
+      {
+        "slot": "pedestrianShout",
+        "text": "Go Bills!"
+      },
+      {
+        "slot": "phoneText",
+        "sender": "customer",
+        "text": "Thx for the wings. Go Bills."
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "My references? Ask anyone. I'll just say \"Go Bills\" and they'll vouch."
+      }
+    ]
+  },
+  {
+    "id": "wide-right",
+    "topic": "sports",
+    "joke": "Wide Right: Super Bowl XXV",
+    "why": "A last-second field goal missed wide right in Super Bowl XXV. Locals still flinch at the words.",
+    "source": "https://en.wikipedia.org/wiki/Wide_Right_(Buffalo_Bills)",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Sal",
+        "text": "Your parking job is a little... wide right. Too soon? It's been 35 years. Still too soon."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Don't say wide right!"
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Never say \"wide right\" in a Buffalo bar. Say \"slightly not center.\""
+      }
+    ]
+  },
+  {
+    "id": "four-super-bowls",
+    "topic": "sports",
+    "joke": "Four straight Super Bowl trips in the early 90s",
+    "why": "The Bills reached four straight Super Bowls (1991–94). Locals are proud of the run, not the scores.",
+    "source": "https://en.wikipedia.org/wiki/Super_Bowl_XXV",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "I went to four job interviews in a row and lost every one. You know who else did that? Legends."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Four straight Super Bowls. Count the trips, not the scores."
+      }
+    ]
+  },
+  {
+    "id": "no-goal",
+    "topic": "sports",
+    "joke": "\"No Goal\": the 1999 Stanley Cup Final",
+    "why": "The Cup-winning goal against the Sabres had a skate in the crease. Buffalo still says No Goal.",
+    "source": "https://en.wikipedia.org/wiki/No_Goal",
+    "lines": [
+      {
+        "slot": "pedestrianShout",
+        "text": "NO GOAL!"
+      },
+      {
+        "slot": "phoneText",
+        "sender": "Tony",
+        "text": "Ref gave me a parking ticket. Toe was in the crease. NO GOAL. I'm appealing to the NHL."
+      }
+    ]
+  },
+  {
+    "id": "music-city",
+    "topic": "sports",
+    "joke": "The Music City Miracle",
+    "why": "A lateral kickoff return beat the Bills in the 2000 playoffs. \"It was a forward pass\" lives on.",
+    "source": "https://en.wikipedia.org/wiki/Music_City_Miracle",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "My last boss said I quit. It was a forward lateral. Totally illegal. Look at the tape."
+      }
+    ]
+  },
+  {
+    "id": "13-seconds",
+    "topic": "sports",
+    "joke": "13 seconds (Jan 2022 playoff)",
+    "why": "The Bills led with 13 seconds left and lost in overtime to the Chiefs. \"13 seconds\" is a Buffalo wound.",
+    "source": "https://en.wikipedia.org/wiki/2021_AFC_Divisional_playoff_game_(Buffalo%E2%80%93Kansas_City)",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Deb",
+        "text": "Customer says the food is 13 seconds late. He's not mad. He's just been through things."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Delivery tip: never leave 13 seconds on the clock."
+      }
+    ]
+  },
+  {
+    "id": "sabres-drought",
+    "topic": "sports",
+    "joke": "The 14-year Sabres playoff drought — finally ended in April 2026",
+    "why": "The Sabres missed the playoffs 14 straight seasons (NHL record) until clinching on April 4, 2026.",
+    "source": "https://en.wikipedia.org/wiki/2025%E2%80%9326_Buffalo_Sabres_season",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Tony",
+        "text": "Sabres made the playoffs. I cried in a parking lot for 14 minutes, one per year."
+      },
+      {
+        "slot": "randomEvent",
+        "title": "Sabres Playoff Night",
+        "text": "The whole city is downtown in blue and gold. Traffic is rough, tips are huge.",
+        "effect": "Downtown deliveries +75% pay for 20 min, downtown traffic +50%."
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Patience? I waited 14 years for the Sabres. I can wait for the light."
+      }
+    ]
+  },
+  {
+    "id": "next-year",
+    "topic": "sports",
+    "joke": "\"There's always next year\"",
+    "why": "The traditional comfort after a loss.",
+    "source": "https://wyrk.com/buffalo-sayings/",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Mom",
+        "text": "You didn't hit your goal? That's ok, honey. There's always next year."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Missed a goal? Buffalo rule: there's always next year."
+      }
+    ]
+  },
+  {
+    "id": "josh-allen",
+    "topic": "sports",
+    "joke": "Josh Allen hurdling defenders",
+    "why": "The Bills QB is famous for hurdling tacklers; locals want him to run for mayor.",
+    "source": "https://en.wikipedia.org/wiki/Josh_Allen",
+    "lines": [
+      {
+        "slot": "roadstarReaction",
+        "text": "The Roadstar hurdled a car. Somebody yelled \"JOSH ALLEN WOULD'VE DONE IT IN CLEATS.\""
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Hurdle it like Josh!"
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "My driving style? Like a Bills QB. Mostly forward. Occasionally I hurdle stuff."
+      }
+    ]
+  },
+  {
+    "id": "shout-song",
+    "topic": "sports",
+    "joke": "The Bills \"Shout\" song after every score",
+    "why": "A Bills version of \"Shout\" plays after touchdowns; everyone knows the words.",
+    "source": "https://en.wikipedia.org/wiki/Shout_(Isley_Brothers_song)",
+    "lines": [
+      {
+        "slot": "pedestrianShout",
+        "text": "SHOUT! Bills make me wanna"
+      },
+      {
+        "slot": "randomEvent",
+        "title": "Shout Break",
+        "text": "A car radio blasts the touchdown song. Everyone on the block sings.",
+        "effect": "All drivers +10% speed for 2 min."
+      }
+    ]
+  },
+  {
+    "id": "zubaz",
+    "topic": "sports",
+    "joke": "Zubaz pants and the horned helmet",
+    "why": "Wild zebra-print Zubaz pants are a Bills game-day uniform.",
+    "source": "https://en.wikipedia.org/wiki/Zubaz",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Dress code? I own six pairs of Zubaz. Business casual is the pair without mustard."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Nice Zubaz, bud!"
+      }
+    ]
+  },
+  {
+    "id": "new-stadium",
+    "topic": "sports",
+    "joke": "The new Highmark Stadium opens in 2026",
+    "why": "2026 is the Bills' first season in the new stadium in Orchard Park.",
+    "source": "https://en.wikipedia.org/wiki/2026_Buffalo_Bills_season",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "City",
+        "text": "New stadium is open. Old parking habits are not. Please stop tailgating in the old lot. It's a hole now."
+      },
+      {
+        "slot": "neighborhoodLabel",
+        "text": "Orchard Park (New Seats, Same Snow)"
+      }
+    ]
+  },
+  {
+    "id": "marv-levy",
+    "topic": "sports",
+    "joke": "\"Where else would you rather be than right here, right now?\"",
+    "why": "Coach Marv Levy's 90s rallying line is a local motto.",
+    "source": "https://wyrk.com/buffalo-sayings/",
+    "lines": [
+      {
+        "slot": "loadingTip",
+        "text": "Where else would you rather be than right here, right now? (Answer: on time.)"
+      },
+      {
+        "slot": "phoneText",
+        "sender": "Sal",
+        "text": "Car's on the lift. Where else would you rather be than right here, right now? Don't answer that."
+      }
+    ]
+  },
+  {
+    "id": "rj-may-day",
+    "topic": "sports",
+    "joke": "Rick Jeanneret's \"May Day!\" call",
+    "why": "The beloved Sabres broadcaster's overtime call is part of the city's soundtrack.",
+    "source": "https://en.wikipedia.org/wiki/Rick_Jeanneret",
+    "lines": [
+      {
+        "slot": "roadstarReaction",
+        "text": "MAY DAY! MAY DAY! The Roadstar flipped over a bus!"
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "MAY DAY! MAY DAY!"
+      }
+    ]
+  },
+  {
+    "id": "thurman-helmet",
+    "topic": "sports",
+    "joke": "The missing helmet in Super Bowl XXVI",
+    "why": "A star running back couldn't find his helmet at kickoff of Super Bowl XXVI. Buffalo checks for helmets now.",
+    "source": "https://en.wikipedia.org/wiki/Thurman_Thomas",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "I always know where my car keys are. I learned from the helmet thing."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Before every shift: keys, phone, bag, helmet. Learn from history."
+      }
+    ]
+  },
+  {
+    "id": "tv-sound-down",
+    "topic": "sports",
+    "joke": "TV sound down, radio play-by-play up",
+    "why": "Fans mute the TV and listen to the local radio call.",
+    "source": "http://ceciliaissogreat.blogspot.com/2005/09/its-funny-because-its-true.html",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "I listen to the Bills on the radio even when I'm at the game."
+      }
+    ]
+  },
+  {
+    "id": "day-off-after-win",
+    "topic": "sports",
+    "joke": "The Monday after a Bills win is basically a holiday",
+    "why": "Bills wins mean a happy, slow Monday.",
+    "source": "http://www.voy.com/170110/4/69.html",
+    "lines": [
+      {
+        "slot": "randomEvent",
+        "title": "Victory Monday",
+        "text": "The Bills won. Nobody is getting anything done today.",
+        "effect": "Drivers 20% slower but tips +30% for 30 min."
+      },
+      {
+        "slot": "phoneText",
+        "sender": "Deb",
+        "text": "Half the drivers called in \"sick.\" The Bills won. I'm sick too, honestly."
+      }
+    ]
+  },
+  {
+    "id": "just-wings",
+    "topic": "food",
+    "joke": "They're just \"wings,\" never \"Buffalo wings\"",
+    "why": "Ordering \"Buffalo wings\" in Buffalo marks you as a tourist.",
+    "source": "https://wyrk.com/words-you-will-only-hear-in-buffalo/",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "customer",
+        "text": "Order note: 20 wings. NOT \"Buffalo wings.\" We're in Buffalo. They're wings."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "They're just WINGS!"
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Never say \"Buffalo wings\" here. In Buffalo they are just wings."
+      }
+    ]
+  },
+  {
+    "id": "blue-cheese",
+    "topic": "food",
+    "joke": "Blue cheese, never ranch",
+    "why": "Dipping wings in ranch is a local scandal.",
+    "source": "https://www.wgrz.com/article/entertainment/television/programs/daybreak/pulitizer-prize-winning-cartoonist-adam-zyglis-looking-for-ideas-for-new-book-about-buffalo/71-fd69a46e-d7ce-444a-bdec-0797f4566f0a",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Nonna",
+        "text": "Someone asked for ranch. I said a prayer for them."
+      },
+      {
+        "slot": "randomEvent",
+        "title": "Ranch Incident",
+        "text": "A customer asks for ranch with their wings. The neighborhood goes silent.",
+        "effect": "One random order -1 star unless you swap to blue cheese (tap to fix, +$50 tip)."
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Ranch or blue cheese? ...Is this a trick question? Blue cheese. Can I have the job now?"
+      }
+    ]
+  },
+  {
+    "id": "wing-joint-debate",
+    "topic": "food",
+    "joke": "The eternal \"which wing place is best\" fight",
+    "why": "Locals argue about the famous wing joints the way other cities argue about politics.",
+    "source": "http://www.voy.com/170110/4/69.html",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Tony",
+        "text": "Don't ask Sal which wing place is best. He's been talking for 40 minutes. Send help."
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Favorite wing spot? I'm not answering that in an interview. I want this job."
+      }
+    ]
+  },
+  {
+    "id": "wing-fest",
+    "topic": "food",
+    "joke": "National Buffalo Wing Festival every Labor Day weekend",
+    "why": "A huge wing festival at the ballpark.",
+    "source": "https://en.wikipedia.org/wiki/National_Buffalo_Wing_Festival",
+    "lines": [
+      {
+        "slot": "randomEvent",
+        "title": "Wing Fest Weekend",
+        "text": "Thousands of people, millions of wings, zero clean shirts.",
+        "effect": "Wing orders 2×, pickup waits +30%."
+      }
+    ]
+  },
+  {
+    "id": "beef-on-weck",
+    "topic": "food",
+    "joke": "Beef on weck (and saying \"weck\" like everyone knows it)",
+    "why": "Roast beef on a salt-and-caraway kummelweck roll with horseradish.",
+    "source": "https://en.wikipedia.org/wiki/Beef_on_weck",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "customer",
+        "text": "Beef on weck, extra horseradish. If my eyes aren't watering it's not done."
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Special skill: I can eat a beef on weck while driving and not lose one caraway seed."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "A beef on weck without horseradish is just a sad roast beef sandwich."
+      }
+    ]
+  },
+  {
+    "id": "sponge-candy",
+    "topic": "food",
+    "joke": "Sponge candy",
+    "why": "Crunchy chocolate-covered sponge toffee that every Buffalo grandma gifts.",
+    "source": "https://en.wikipedia.org/wiki/Sponge_candy",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Nonna",
+        "text": "I put sponge candy in the glovebox. If it melts, don't tell me. I won't survive it."
+      },
+      {
+        "slot": "roadstarReaction",
+        "text": "The Roadstar left a trail of crumbs that smell like sponge candy."
+      }
+    ]
+  },
+  {
+    "id": "loganberry",
+    "topic": "food",
+    "joke": "Loganberry drink",
+    "why": "A sweet berry drink you can barely find outside Western New York.",
+    "source": "https://wyrk.com/words-you-will-only-hear-in-buffalo/",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Allergies? Just to soda. I drink pop. And loganberry. Mostly loganberry."
+      },
+      {
+        "slot": "phoneText",
+        "sender": "customer",
+        "text": "Add a loganberry. If you don't know what it is you're not from here and that's ok, we forgive you."
+      }
+    ]
+  },
+  {
+    "id": "fish-fry",
+    "topic": "food",
+    "joke": "Friday fish fry, especially during Lent",
+    "why": "Friday fish fries at churches, firehalls and bars are a weekly ritual.",
+    "source": "https://en.wikipedia.org/wiki/Fish_fry",
+    "lines": [
+      {
+        "slot": "randomEvent",
+        "title": "Fish Fry Friday",
+        "text": "Every church basement in the city fries haddock at once.",
+        "effect": "Food orders +60% on Fridays 5–8 pm game time."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Fish fry's at the firehall!"
+      }
+    ]
+  },
+  {
+    "id": "cup-and-char",
+    "topic": "food",
+    "joke": "Cup-and-char pepperoni and Buffalo-style pizza",
+    "why": "Thick, sweet-sauced pizza with pepperoni that curls into little cups.",
+    "source": "https://en.wikipedia.org/wiki/Buffalo-style_pizza",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "customer",
+        "text": "Pepperoni has to be the little cups. Flat pepperoni is just sad salami."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Good Buffalo pizza has pepperoni cups with crispy edges. You may drink from them. We won't look."
+      }
+    ]
+  },
+  {
+    "id": "chicken-finger-sub",
+    "topic": "food",
+    "joke": "The chicken finger sub",
+    "why": "Hot-sauced chicken fingers with blue cheese on a sub roll, born in the Tonawandas in the 80s.",
+    "source": "https://visitbuffalo.com/did-buffalo-invent-the-chicken-finger-sub/",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Deb",
+        "text": "Order: one chicken finger sub, extra blue cheese. Customer said \"you'll know it's mine when the bag is soaked.\""
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Lunch break plans? Chicken finger sub, two napkins and a quiet prayer for my shirt."
+      }
+    ]
+  },
+  {
+    "id": "hot-dogs",
+    "topic": "food",
+    "joke": "Charcoal-broiled hot dogs and the great hot-dog brand debate",
+    "why": "Charcoal hot dog stands and loyalty to a local hot-dog brand are fiercely defended.",
+    "source": "https://en.wikipedia.org/wiki/Ted's_Hot_Dogs",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "My dream job? Running a charcoal hot dog stand. This is my backup dream."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Hot dogs on the charcoal!"
+      }
+    ]
+  },
+  {
+    "id": "butter-lamb",
+    "topic": "food",
+    "joke": "The butter lamb at Easter",
+    "why": "A lamb sculpted from butter sits on Polish-American Easter tables.",
+    "source": "https://en.wikipedia.org/wiki/Butter_lamb",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Mom",
+        "text": "Someone ate the butter lamb's head. I'm not saying it was your uncle. It was your uncle."
+      },
+      {
+        "slot": "randomEvent",
+        "title": "Butter Lamb Rush",
+        "text": "Easter week. The Broadway Market line wraps around the block.",
+        "effect": "East Side deliveries +80% pay, pickup waits +40%."
+      }
+    ]
+  },
+  {
+    "id": "pierogi",
+    "topic": "food",
+    "joke": "Pierogi at every gathering",
+    "why": "Pierogi are a must at family events, especially on the East Side and in Cheektowaga.",
+    "source": "https://en.wikipedia.org/wiki/Pierogi",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Nonna",
+        "text": "You forgot the pierogi at the family party ONE time. They still talk about it. I still talk about it."
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "I can carry 12 trays of pierogi up a flight of stairs. Is that a skill? It's a skill."
+      }
+    ]
+  },
+  {
+    "id": "timmies",
+    "topic": "food",
+    "joke": "Coffee runs to the Canadian donut chain",
+    "why": "Buffalo has Canadian-style coffee and donut shops on every corner.",
+    "source": "https://en.wikipedia.org/wiki/Tim_Hortons",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Morning routine: double-double, a dozen Timbits, then I'm a new man."
+      },
+      {
+        "slot": "phoneText",
+        "sender": "Tony",
+        "text": "Stopped for a double-double. Line was 14 cars. We waited. We are not quitters."
+      }
+    ]
+  },
+  {
+    "id": "genny",
+    "topic": "food",
+    "joke": "Genny Cream Ale and Labatt Blue",
+    "why": "Genesee (brewed in Rochester) and Labatt are the classic local beers.",
+    "source": "https://beltmag.com/buffalo-new-yorks-midwest-identity/",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "I hate Genny Cream. I'd die for Genny Cream. Both are true."
+      }
+    ]
+  },
+  {
+    "id": "back-home-prices",
+    "topic": "food",
+    "joke": "\"Back home you could get wings for...\"",
+    "why": "Expats brag about Buffalo food prices and haul wings back on planes.",
+    "source": "http://ceciliaissogreat.blogspot.com/2005/09/its-funny-because-its-true.html",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "customer",
+        "text": "Visiting from Charlotte. Need 80 wings for the flight home. Don't ask."
+      },
+      {
+        "slot": "randomEvent",
+        "title": "Expat Airport Run",
+        "text": "Home-for-the-holidays expats need wings, weck and sponge candy for the flight back.",
+        "effect": "Airport trips pay 2× for 15 min."
+      }
+    ]
+  },
+  {
+    "id": "dyngus-pierogi-polka",
+    "topic": "events",
+    "joke": "Dyngus Day: the biggest Polish party in America",
+    "why": "The Monday after Easter, the East Side throws a huge Polish party with willow branches, squirt guns and polka.",
+    "source": "https://en.wikipedia.org/wiki/Dyngus_Day",
+    "lines": [
+      {
+        "slot": "randomEvent",
+        "title": "Dyngus Day",
+        "text": "Polka, pierogi and squirt guns. Your drivers come back wet and happy.",
+        "effect": "Broadway-Fillmore orders 3× for 20 min; cars get \"splashed\" cosmetic."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Happy Dyngus Day!"
+      },
+      {
+        "slot": "phoneText",
+        "sender": "Nonna",
+        "text": "Dyngus Day! If someone swats you with a willow branch, swat back with a pierogi."
+      }
+    ]
+  },
+  {
+    "id": "taste-of-buffalo",
+    "topic": "events",
+    "joke": "Taste of Buffalo",
+    "why": "A giant summer food festival downtown.",
+    "source": "https://en.wikipedia.org/wiki/Taste_of_Buffalo",
+    "lines": [
+      {
+        "slot": "randomEvent",
+        "title": "Taste of Buffalo",
+        "text": "Downtown turns into one big food court with folding chairs.",
+        "effect": "Downtown food pickups 2× faster, traffic +40%."
+      }
+    ]
+  },
+  {
+    "id": "st-pats",
+    "topic": "events",
+    "joke": "St. Patrick's Day parades (two of them)",
+    "why": "Buffalo has a big downtown parade and a separate Old Neighborhood parade in the Old First Ward/South Buffalo area.",
+    "source": "https://en.wikipedia.org/wiki/Saint_Patrick%27s_Day_in_the_United_States",
+    "lines": [
+      {
+        "slot": "randomEvent",
+        "title": "St. Pat's Parade",
+        "text": "Delaware Ave is green, loud and closed.",
+        "effect": "Delaware Ave closed 20 min; reroute bonus +30%."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Kiss me, I'm South Buffalo"
+      }
+    ]
+  },
+  {
+    "id": "allentown-art",
+    "topic": "events",
+    "joke": "Allentown Art Festival",
+    "why": "A huge outdoor art fair that takes over Delaware and Allen streets every June.",
+    "source": "https://en.wikipedia.org/wiki/Allentown_Art_Festival",
+    "lines": [
+      {
+        "slot": "randomEvent",
+        "title": "Allentown Art Festival",
+        "text": "Every street in Allentown is tents and strollers.",
+        "effect": "Allentown routes +60% time; sidequest: \"buy a weird painting\" gives a cosmetic."
+      }
+    ]
+  },
+  {
+    "id": "turkey-trot",
+    "topic": "events",
+    "joke": "The Thanksgiving Turkey Trot",
+    "why": "One of America's oldest road races, full of runners in turkey costumes.",
+    "source": "https://en.wikipedia.org/wiki/YMCA_Turkey_Trot",
+    "lines": [
+      {
+        "slot": "randomEvent",
+        "title": "Turkey Trot",
+        "text": "Thousands of runners in turkey suits take Delaware Ave.",
+        "effect": "Delaware Ave closed 15 min; drivers pass a turkey for +$20 \"spectator tip\"."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Run, turkey, run!"
+      }
+    ]
+  },
+  {
+    "id": "st-joseph",
+    "topic": "events",
+    "joke": "St. Joseph's Day tables",
+    "why": "Italian-American families and churches set up St. Joseph tables of food and bread in March.",
+    "source": "https://en.wikipedia.org/wiki/Saint_Joseph's_Day",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Nonna",
+        "text": "St. Joseph table today. Take bread for every driver. Take a fava bean for luck. Don't eat the fava bean."
+      }
+    ]
+  },
+  {
+    "id": "festivals-same",
+    "topic": "events",
+    "joke": "Every neighborhood festival is basically the same, and you go to all of them",
+    "why": "Summer is a string of church and neighborhood festivals.",
+    "source": "http://www.voy.com/170110/4/69.html",
+    "lines": [
+      {
+        "slot": "loadingTip",
+        "text": "Summer in Buffalo: a festival every weekend. Same funnel cake, different saint."
+      }
+    ]
+  },
+  {
+    "id": "the-190",
+    "topic": "language",
+    "joke": "\"The\" before every highway: the 190, the 290, the 33",
+    "why": "Locals always put \"the\" in front of highway numbers.",
+    "source": "https://beltmag.com/buffalo-new-yorks-midwest-identity/",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Deb",
+        "text": "Take the 190 to the 198 to the 33. If you just said \"190\" you're fired. Kidding. Mostly."
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "I know every highway. The 90. The 190. The 290. The 990. The 400. I'm a \"the\" guy."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Locals say THE 190. Leave out \"the\" and the GPS gets suspicious."
+      }
+    ]
+  },
+  {
+    "id": "pop",
+    "topic": "language",
+    "joke": "It's \"pop,\" not \"soda\"",
+    "why": "Western New York says pop.",
+    "source": "https://wyrk.com/words-you-will-only-hear-in-buffalo/",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "customer",
+        "text": "Add a pop. Not a soda. A POP. Thank you for respecting my culture."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "It's POP, not soda!"
+      }
+    ]
+  },
+  {
+    "id": "accent",
+    "topic": "language",
+    "joke": "The flat-A Buffalo accent",
+    "why": "Buffalo is in the Inland North accent zone, where \"Buffalo\" sounds like \"Bah-falo\" and \"pop\" sounds like \"pahp\".",
+    "source": "https://en.wikipedia.org/wiki/Inland_Northern_American_English",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "I don't have an accent. You have an accent. I say it right: \"pahp.\""
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Grab me a pahp, hon!"
+      }
+    ]
+  },
+  {
+    "id": "northtowns-southtowns",
+    "topic": "language",
+    "joke": "Northtowns vs Southtowns",
+    "why": "Suburbs split into Northtowns (Amherst, Tonawanda, Clarence) and Southtowns (Orchard Park, Hamburg, West Seneca).",
+    "source": "https://wyrk.com/words-you-will-only-hear-in-buffalo/",
+    "lines": [
+      {
+        "slot": "neighborhoodLabel",
+        "text": "The Northtowns (They Have a Mall)"
+      },
+      {
+        "slot": "neighborhoodLabel",
+        "text": "The Southtowns (They Have Snow)"
+      },
+      {
+        "slot": "phoneText",
+        "sender": "Tony",
+        "text": "Northtowns guy and Southtowns guy fighting over whose snow is worse. Neither of them shoveled."
+      }
+    ]
+  },
+  {
+    "id": "all-set",
+    "topic": "language",
+    "joke": "\"All set?\" at every counter",
+    "why": "Locals ask \"all set?\" instead of \"done?\"",
+    "source": "https://www.reddit.com/r/Buffalo/comments/1b693a6/what_are_some_uniquely_buffalowny_slang_terms/",
+    "lines": [
+      {
+        "slot": "pedestrianShout",
+        "text": "You all set, bud?"
+      },
+      {
+        "slot": "phoneText",
+        "sender": "customer",
+        "text": "All set. Tell the driver thanks. Go Bills."
+      }
+    ]
+  },
+  {
+    "id": "uppers-lowers",
+    "topic": "language",
+    "joke": "Uppers, lowers and \"flats\"",
+    "why": "Buffalo double houses are split into an upper and a lower flat.",
+    "source": "http://ceciliaissogreat.blogspot.com/2005/09/its-funny-because-its-true.html",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "customer",
+        "text": "Delivery to the UPPER. Not the lower. The lower already ate my last order."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Buffalo address tip: \"upper\" means upstairs flat. Ring the right bell."
+      }
+    ]
+  },
+  {
+    "id": "scajaquada",
+    "topic": "language",
+    "joke": "Pronouncing \"Scajaquada\"",
+    "why": "Out-of-towners can't say the 198's name; locals call it \"the Scaj.\"",
+    "source": "https://en.wikipedia.org/wiki/Scajaquada_Expressway",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Can I pronounce Scajaquada? Skuh-juh-KWAH-duh. Hire me. I've been practicing since birth."
+      },
+      {
+        "slot": "phoneText",
+        "sender": "Deb",
+        "text": "GPS lady tried to say Scajaquada and just gave up and played a sad trombone."
+      }
+    ]
+  },
+  {
+    "id": "up-to-buffalo",
+    "topic": "language",
+    "joke": "Going \"up\" to Buffalo and \"down\" to the lake, whatever the map says",
+    "why": "Locals give directions that ignore the compass.",
+    "source": "https://www.reddit.com/r/Buffalo/comments/1b693a6/what_are_some_uniquely_buffalowny_slang_terms/",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Directions? I go up to the airport and down to the lake. Don't ask me which way north is."
+      }
+    ]
+  },
+  {
+    "id": "kensington",
+    "topic": "places",
+    "joke": "The Kensington (the 33) and its merges",
+    "why": "The expressway that cut through the East Side, known for its tight merges.",
+    "source": "https://en.wikipedia.org/wiki/Kensington_Expressway",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Deb",
+        "text": "Merging onto the 33 is a trust exercise. Close your eyes. Kidding. Open them. OPEN THEM."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Merging onto the 33: signal, pray, go."
+      }
+    ]
+  },
+  {
+    "id": "skyway",
+    "topic": "places",
+    "joke": "The Skyway: scary bridge, great view",
+    "why": "The tall elevated highway along the waterfront that everyone argues about tearing down.",
+    "source": "https://en.wikipedia.org/wiki/Buffalo_Skyway",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Tony",
+        "text": "Took the Skyway in a windstorm. I saw Canada, my life and a seagull flying backwards."
+      },
+      {
+        "slot": "roadstarReaction",
+        "text": "The Roadstar jumped off the Skyway, backflipped and landed in Canalside. A seagull applauded."
+      },
+      {
+        "slot": "randomEvent",
+        "title": "Skyway Windstorm",
+        "text": "The Skyway closes for wind. Again.",
+        "effect": "Skyway routes rerouted 15 min; Southtowns trips +25% time."
+      }
+    ]
+  },
+  {
+    "id": "peace-bridge",
+    "topic": "places",
+    "joke": "The Peace Bridge and \"going over the border\"",
+    "why": "The bridge to Fort Erie; crossing for the day is normal.",
+    "source": "https://en.wikipedia.org/wiki/Peace_Bridge",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Passport? Always in my glovebox. Never know when a delivery goes to Fort Erie."
+      },
+      {
+        "slot": "phoneText",
+        "sender": "Deb",
+        "text": "Customer is \"just going over the border for a bit.\" That's Buffalo for \"I'll be back with cheap chips and ketchup chips.\""
+      }
+    ]
+  },
+  {
+    "id": "canadian-shoppers",
+    "topic": "places",
+    "joke": "Canadian shoppers on the weekends",
+    "why": "Ontario shoppers used to pack the malls and outlets; locals miss them and say so.",
+    "source": "https://buffalonews.com/news/local/business/for-buffalo-niagara-no-longer-a-magnet-for-canadian-shoppers-black-friday-has-changed/article_9cdf9424-4173-5074-87da-e0ba02fe97a1.html",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "City",
+        "text": "Message to our Canadian neighbors: we miss you. The mall misses you. The outlet parking lot is lonely. Come back, eh."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Sorry! Oh wait, I'm local."
+      }
+    ]
+  },
+  {
+    "id": "cheerios",
+    "topic": "places",
+    "joke": "Downtown smells like Cheerios",
+    "why": "The General Mills plant on the Buffalo River makes downtown smell like toasted oats.",
+    "source": "https://visitbuffalo.com/welcome-to-the-city-that-smells-like-cheerios/",
+    "lines": [
+      {
+        "slot": "randomEvent",
+        "title": "Cheerios Wind",
+        "text": "The wind shifts and downtown smells like breakfast.",
+        "effect": "Driver morale +15 for 10 min; drivers slow 10% \"to breathe it in\"."
+      },
+      {
+        "slot": "roadstarReaction",
+        "text": "The Roadstar did a loop through the Cheerios smell. It came out 4% more wholesome."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Downtown smells like Cheerios when the wind is right. That's not a bug. That's Buffalo."
+      }
+    ]
+  },
+  {
+    "id": "grain-elevators",
+    "topic": "places",
+    "joke": "The giant grain elevators",
+    "why": "Concrete grain elevators along the river, now art spaces and kayak sights.",
+    "source": "https://beltmag.com/buffalo-new-yorks-midwest-identity/",
+    "lines": [
+      {
+        "slot": "neighborhoodLabel",
+        "text": "Elevator Alley"
+      },
+      {
+        "slot": "roadstarReaction",
+        "text": "The Roadstar bounced off a grain elevator like a pinball. The elevator didn't notice."
+      }
+    ]
+  },
+  {
+    "id": "elmwood",
+    "topic": "places",
+    "joke": "Elmwood Village",
+    "why": "Walkable shops, brunch and parallel parking nightmares.",
+    "source": "https://en.wikipedia.org/wiki/Elmwood_Village",
+    "lines": [
+      {
+        "slot": "neighborhoodLabel",
+        "text": "Elmwood (Brunch Zone)"
+      },
+      {
+        "slot": "phoneText",
+        "sender": "Deb",
+        "text": "Elmwood delivery. Parking is 2 blocks away. Wear comfy shoes and judge nobody's brunch."
+      }
+    ]
+  },
+  {
+    "id": "hertel",
+    "topic": "places",
+    "joke": "Hertel Avenue, North Buffalo",
+    "why": "A busy North Buffalo strip with an old movie palace and Italian roots.",
+    "source": "https://en.wikipedia.org/wiki/North_Buffalo,_Buffalo",
+    "lines": [
+      {
+        "slot": "neighborhoodLabel",
+        "text": "Hertel (Little Italy, Big Parking Fight)"
+      }
+    ]
+  },
+  {
+    "id": "chippewa",
+    "topic": "places",
+    "joke": "Chippewa Street, \"the Chip Strip\"",
+    "why": "Downtown bar street; once rough, now nightlife.",
+    "source": "https://beltmag.com/buffalo-new-yorks-midwest-identity/",
+    "lines": [
+      {
+        "slot": "neighborhoodLabel",
+        "text": "The Chip Strip"
+      },
+      {
+        "slot": "randomEvent",
+        "title": "Bar Close on Chippewa",
+        "text": "Bars close at 4 a.m. Everyone wants a chicken finger sub at once.",
+        "effect": "Late-night downtown orders 3× for 10 min."
+      }
+    ]
+  },
+  {
+    "id": "delaware-park",
+    "topic": "places",
+    "joke": "Delaware Park and the Olmsted parks",
+    "why": "Olmsted's big park with the lake, golf course and Shakespeare in the summer.",
+    "source": "https://en.wikipedia.org/wiki/Delaware_Park",
+    "lines": [
+      {
+        "slot": "neighborhoodLabel",
+        "text": "Delaware Park"
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Shakespeare in the park!"
+      }
+    ]
+  },
+  {
+    "id": "shark-girl",
+    "topic": "places",
+    "joke": "Shark Girl at Canalside",
+    "why": "A fiberglass sculpture of a girl with a shark head; everyone takes a selfie.",
+    "source": "https://en.wikipedia.org/wiki/Shark_Girl",
+    "lines": [
+      {
+        "slot": "roadstarReaction",
+        "text": "Shark Girl didn't blink when the Roadstar flipped past. She's seen things."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Selfie with Shark Girl!"
+      }
+    ]
+  },
+  {
+    "id": "canalside",
+    "topic": "places",
+    "joke": "Canalside: skating, bikes and Shark Girl",
+    "why": "The reborn waterfront at the end of the Erie Canal.",
+    "source": "https://en.wikipedia.org/wiki/Canalside",
+    "lines": [
+      {
+        "slot": "neighborhoodLabel",
+        "text": "Canalside"
+      },
+      {
+        "slot": "randomEvent",
+        "title": "Canalside Concert",
+        "text": "A free concert at Canalside. Every stroller in WNY shows up.",
+        "effect": "Waterfront pickups +50% pay, traffic +50%."
+      }
+    ]
+  },
+  {
+    "id": "lovejoy",
+    "topic": "places",
+    "joke": "Lovejoy and the East Side neighborhoods",
+    "why": "Old neighborhoods with tight-knit families and great bars.",
+    "source": "https://en.wikipedia.org/wiki/East_Lovejoy,_Buffalo",
+    "lines": [
+      {
+        "slot": "neighborhoodLabel",
+        "text": "Lovejoy (Everybody Knows Everybody)"
+      }
+    ]
+  },
+  {
+    "id": "cheektowaga",
+    "topic": "places",
+    "joke": "\"Cheektavegas\" and Cheektowaga pride",
+    "why": "Cheektowaga is lovingly called \"Cheektavegas\" for its strip of plazas and bars; huge Polish heritage.",
+    "source": "https://en.wikipedia.org/wiki/Cheektowaga,_New_York",
+    "lines": [
+      {
+        "slot": "neighborhoodLabel",
+        "text": "Cheektavegas"
+      },
+      {
+        "slot": "phoneText",
+        "sender": "Tony",
+        "text": "Big night in Cheektavegas. Bowling, pierogi and a polka cover of a rock song."
+      }
+    ]
+  },
+  {
+    "id": "tonawanda",
+    "topic": "places",
+    "joke": "The Tonawandas (and \"Tonawanduh\")",
+    "why": "City of Tonawanda, Town of Tonawanda, North Tonawanda. Nobody can explain it.",
+    "source": "https://en.wikipedia.org/wiki/Tonawanda,_New_York",
+    "lines": [
+      {
+        "slot": "neighborhoodLabel",
+        "text": "The Tonawandas (Plural, Don't Ask)"
+      },
+      {
+        "slot": "phoneText",
+        "sender": "Deb",
+        "text": "Order going to Tonawanda. Which one? Yes."
+      }
+    ]
+  },
+  {
+    "id": "kenmore",
+    "topic": "places",
+    "joke": "Slow down for the Village of Kenmore",
+    "why": "Drivers famously slow way down at the Kenmore sign.",
+    "source": "http://ceciliaissogreat.blogspot.com/2005/09/its-funny-because-its-true.html",
+    "lines": [
+      {
+        "slot": "neighborhoodLabel",
+        "text": "Kenmore (Slow Down. No, Slower.)"
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Entering Kenmore? Slow down. Then slow down again."
+      }
+    ]
+  },
+  {
+    "id": "blue-water-tower",
+    "topic": "places",
+    "joke": "\"Accident by the blue water tower\"",
+    "why": "Traffic reports use the big blue water tower near the 190/290 as a landmark.",
+    "source": "https://wyrk.com/buffalo-sayings/",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "City",
+        "text": "Traffic: accident by the blue water tower. As usual. The water tower would like a lawyer."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "If the traffic report mentions the blue water tower, add 10 minutes."
+      }
+    ]
+  },
+  {
+    "id": "city-hall",
+    "topic": "places",
+    "joke": "City Hall's art deco tower",
+    "why": "A huge art deco City Hall with an observation deck.",
+    "source": "https://en.wikipedia.org/wiki/Buffalo_City_Hall",
+    "lines": [
+      {
+        "slot": "roadstarReaction",
+        "text": "The Roadstar backflipped past City Hall. A council member proposed a committee to study it."
+      }
+    ]
+  },
+  {
+    "id": "central-terminal",
+    "topic": "places",
+    "joke": "The Central Terminal",
+    "why": "The giant art deco train station on the East Side, a beloved comeback project.",
+    "source": "https://en.wikipedia.org/wiki/Buffalo_Central_Terminal",
+    "lines": [
+      {
+        "slot": "neighborhoodLabel",
+        "text": "Broadway-Fillmore (Terminal Views)"
+      },
+      {
+        "slot": "roadstarReaction",
+        "text": "Roadstar spotted at the Central Terminal. The clock tower looked impressed for the first time since 1979."
+      }
+    ]
+  },
+  {
+    "id": "metro-rail",
+    "topic": "places",
+    "joke": "The one-line Metro Rail and the free fare zone",
+    "why": "A single subway line; downtown is free to ride above ground.",
+    "source": "https://en.wikipedia.org/wiki/Buffalo_Metro_Rail",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Public transit experience? I rode the whole Metro Rail. Both directions. That's the whole thing."
+      }
+    ]
+  },
+  {
+    "id": "niagara-falls",
+    "topic": "places",
+    "joke": "Taking every visitor to Niagara Falls",
+    "why": "Every out-of-town guest gets the Falls tour, twice.",
+    "source": "https://en.wikipedia.org/wiki/Niagara_Falls",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Mom",
+        "text": "Cousins are visiting. Yes, we're taking them to the Falls. Yes, again. Bring ponchos."
+      },
+      {
+        "slot": "randomEvent",
+        "title": "Out-of-Town Cousins",
+        "text": "Relatives from out of state need rides to the Falls. All of them. Today.",
+        "effect": "Long trips to Niagara Falls pay 2× for 15 min."
+      }
+    ]
+  },
+  {
+    "id": "crystal-beach",
+    "topic": "places",
+    "joke": "Crystal Beach memories and suckers",
+    "why": "The old Ontario amusement park across the lake; older locals remember the Comet and the giant suckers.",
+    "source": "https://en.wikipedia.org/wiki/Crystal_Beach_Park",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Nonna",
+        "text": "In my day we took the boat to Crystal Beach and got a sucker the size of your head."
+      }
+    ]
+  },
+  {
+    "id": "charlotte",
+    "topic": "places",
+    "joke": "Everyone's cousin moved to Charlotte",
+    "why": "A lot of Buffalonians moved south and still root for the Bills.",
+    "source": "http://ceciliaissogreat.blogspot.com/2005/09/its-funny-because-its-true.html",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "customer",
+        "text": "I live in Charlotte now but I'm home for Christmas and I need wings NOW. I've been gone 11 months."
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Ever lived away? Charlotte, 3 years. Came back. The wings down there are just chicken."
+      }
+    ]
+  },
+  {
+    "id": "rochester",
+    "topic": "places",
+    "joke": "\"At least it's not Rochester\" (and Rochester says the same)",
+    "why": "Friendly rivalry with Rochester over food, beer and the pop-vs-soda line.",
+    "source": "https://www.reddit.com/r/Buffalo/comments/1b693a6/what_are_some_uniquely_buffalowny_slang_terms/",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Tony",
+        "text": "Driver #4 got lost and ended up near Rochester. He says they call it \"soda\" there. He seems shaken."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Fun fact: somewhere past Batavia, pop turns into soda."
+      }
+    ]
+  },
+  {
+    "id": "potholes",
+    "topic": "traffic",
+    "joke": "Pothole season",
+    "why": "Spring brings craters; the city even tracks pothole repairs online.",
+    "source": "https://www.buffalony.gov/1939/Hot-Patch-Pothole-Repair-Tracking",
+    "lines": [
+      {
+        "slot": "randomEvent",
+        "title": "Pothole Season",
+        "text": "A pothole on Delaware ate a Hyundai. The Hyundai is fine. Spiritually, not so much.",
+        "effect": "Random car loses 1 tire durability; Sal's repairs 20% off for 10 min."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Watch the pothole!"
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Skill: I know every pothole by name. That one's Gary. Gary is deep."
+      }
+    ]
+  },
+  {
+    "id": "20-minutes",
+    "topic": "traffic",
+    "joke": "\"Anywhere in Buffalo is 20 minutes away\"",
+    "why": "The local brag about short commutes.",
+    "source": "https://www.buffalorising.com/2015/09/what-if-buffalo-was-a-35-minute-city-would-that-be-so-bad/",
+    "lines": [
+      {
+        "slot": "loadingTip",
+        "text": "Every place in Buffalo is 20 minutes away. Even the places 40 minutes away."
+      },
+      {
+        "slot": "driverInterviewQuote",
+        "text": "How far do I live? 20 minutes. From everywhere. That's just how it works."
+      }
+    ]
+  },
+  {
+    "id": "thruway-tolls",
+    "topic": "traffic",
+    "joke": "Thruway tolls and tossing coins into the basket",
+    "why": "Old-timers could land coins in toll baskets at speed; drivers plan routes to avoid tolls.",
+    "source": "https://en.wikipedia.org/wiki/New_York_State_Thruway",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "I used to sink quarters in the toll basket at 20 mph. Nothing but net. I miss it every day."
+      },
+      {
+        "slot": "phoneText",
+        "sender": "Sal",
+        "text": "Driver took a 40 minute detour to skip a $1 toll. I respect it. I hate it. I respect it."
+      }
+    ]
+  },
+  {
+    "id": "wave-a-thon",
+    "topic": "traffic",
+    "joke": "The four-way-stop \"no, you go\" wave-a-thon",
+    "why": "Polite drivers wave each other through until nobody moves.",
+    "source": "http://ceciliaissogreat.blogspot.com/2005/09/its-funny-because-its-true.html",
+    "lines": [
+      {
+        "slot": "randomEvent",
+        "title": "Four-Way Wave-a-Thon",
+        "text": "Four polite drivers at a four-way stop. Nobody goes. Ever.",
+        "effect": "One intersection frozen 30 s; then all four drivers +5 morale."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "No, YOU go! I insist!"
+      }
+    ]
+  },
+  {
+    "id": "snow-driving",
+    "topic": "traffic",
+    "joke": "Driving 70 in a snowstorm like it's nothing",
+    "why": "Locals drive through storms that shut down other cities.",
+    "source": "http://ceciliaissogreat.blogspot.com/2005/09/its-funny-because-its-true.html",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Snow driving? I've done 70 on the Thruway in a whiteout. Wait. Don't write that down."
+      },
+      {
+        "slot": "roadstarReaction",
+        "text": "The Roadstar did a backflip in a snow squall. Nobody looked up. It's Buffalo."
+      }
+    ]
+  },
+  {
+    "id": "blvd-sheridan",
+    "topic": "traffic",
+    "joke": "The long light at the Boulevard and Sheridan",
+    "why": "Locals joke you can fall asleep at the Niagara Falls Blvd / Sheridan Dr light.",
+    "source": "http://ceciliaissogreat.blogspot.com/2005/09/its-funny-because-its-true.html",
+    "lines": [
+      {
+        "slot": "loadingTip",
+        "text": "If you fall asleep at a red light on the Boulevard, that's normal. Set a snooze."
+      }
+    ]
+  },
+  {
+    "id": "the-boulevard",
+    "topic": "traffic",
+    "joke": "\"The Boulevard\" means one specific road",
+    "why": "Locals give directions using \"the Boulevard\" as if there's only one.",
+    "source": "https://www.reddit.com/r/Buffalo/comments/1b693a6/what_are_some_uniquely_buffalowny_slang_terms/",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Deb",
+        "text": "Customer said \"make a right at the Boulevard.\" There are 9 boulevards. He meant THE Boulevard."
+      }
+    ]
+  },
+  {
+    "id": "good-neighbors",
+    "topic": "quirks",
+    "joke": "The City of Good Neighbors",
+    "why": "Buffalo's nickname, earned by people helping strangers, especially in snow.",
+    "source": "https://en.wikipedia.org/wiki/Buffalo,_New_York",
+    "lines": [
+      {
+        "slot": "randomEvent",
+        "title": "City of Good Neighbors",
+        "text": "A neighbor snowblows your whole lot without being asked.",
+        "effect": "All parking spots clear instantly; next refill car 10% off."
+      },
+      {
+        "slot": "loadingTip",
+        "text": "Buffalo is the City of Good Neighbors. Push a stuck car, earn karma."
+      },
+      {
+        "slot": "pedestrianShout",
+        "text": "Need a push? I got you!"
+      }
+    ]
+  },
+  {
+    "id": "grocery-loyalty",
+    "topic": "quirks",
+    "joke": "Wegmans people vs Tops people",
+    "why": "Grocery-store loyalty is a personality trait.",
+    "source": "https://en.wikipedia.org/wiki/Tops_Friendly_Markets",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Big question: which grocery store? ...I plead the fifth. Both. Neither. Next question."
+      },
+      {
+        "slot": "phoneText",
+        "sender": "Mom",
+        "text": "Your aunt drove past three grocery stores to go to \"her\" store. It's about loyalty."
+      }
+    ]
+  },
+  {
+    "id": "garage-living-room",
+    "topic": "quirks",
+    "joke": "The garage is the summer living room",
+    "why": "Lawn chairs, a TV and an old fridge in the open garage.",
+    "source": "http://www.voy.com/170110/4/69.html",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "My office? My garage. TV, a fridge from 1983 and six lawn chairs. It's very professional."
+      },
+      {
+        "slot": "neighborhoodLabel",
+        "text": "Garage Party Row"
+      }
+    ]
+  },
+  {
+    "id": "garage-fridge",
+    "topic": "quirks",
+    "joke": "Beer from a 40-year-old garage fridge tastes better",
+    "why": "Every family has an ancient garage fridge that never dies.",
+    "source": "https://www.reddit.com/r/Buffalo/comments/sk4voa/what_are_the_unwritten_rules_of_buffalo/",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Tony",
+        "text": "Garage fridge is 41 years old and still runs colder than my heart on a Bills loss."
+      }
+    ]
+  },
+  {
+    "id": "three-joannes",
+    "topic": "quirks",
+    "joke": "You know at least three women named Joanne",
+    "why": "A running joke about common names in WNY families.",
+    "source": "http://www.voy.com/170110/4/69.html",
+    "lines": [
+      {
+        "slot": "phoneText",
+        "sender": "Deb",
+        "text": "Three customers named Joanne on one block. I'm sending them all wings and hoping it's the right one."
+      }
+    ]
+  },
+  {
+    "id": "canadian-tv",
+    "topic": "quirks",
+    "joke": "Growing up on Canadian TV",
+    "why": "Buffalo kids grew up with Toronto channels and Canadian kids' shows.",
+    "source": "http://www.voy.com/170110/4/69.html",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "I learned French from Canadian cartoons. I can say \"un, deux, trois\" and \"go Bills\"."
+      }
+    ]
+  },
+  {
+    "id": "rush-music",
+    "topic": "quirks",
+    "joke": "Everyone knows the words to \"Shout,\" the old Sabres song and a polka",
+    "why": "Local anthems at every wedding.",
+    "source": "http://www.voy.com/170110/4/69.html",
+    "lines": [
+      {
+        "slot": "randomEvent",
+        "title": "Wedding Reception",
+        "text": "A Buffalo wedding: polka, \"Shout\" and a chicken dance. Everyone needs a ride home.",
+        "effect": "Late-night rides from hall parties pay 2× for 15 min."
+      }
+    ]
+  },
+  {
+    "id": "day-trip-toronto",
+    "topic": "quirks",
+    "joke": "Bragging about how fast you drive to Toronto",
+    "why": "Locals brag about their Toronto drive time.",
+    "source": "http://www.voy.com/170110/4/69.html",
+    "lines": [
+      {
+        "slot": "driverInterviewQuote",
+        "text": "Toronto in 1 hour 28. Don't tell my mom. Don't tell the Peace Bridge."
+      }
+    ]
+  }
+]

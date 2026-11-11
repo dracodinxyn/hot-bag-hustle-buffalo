@@ -20,6 +20,8 @@ export const SFX = Object.freeze({
   goal: [[0, 659, 0.1, 'square', 0.045], [0.1, 880, 0.1, 'square', 0.045], [0.2, 1175, 0.28, 'triangle', 0.06]],
   turbo: [[0, 0, 0.35, 'noise', 0.09], [0, 90, 0.6, 'sawtooth', 0.06, 1400], [0.15, 180, 0.5, 'square', 0.03, 2000], [0.55, 1568, 0.18, 'triangle', 0.05]],
   wrench: [[0, 0, 0.06, 'noise', 0.08], [0.09, 0, 0.05, 'noise', 0.06], [0.16, 1800, 0.05, 'square', 0.02]],
+  squeak: [[0, 900, 0.08, 'square', 0.03, 400], [0.06, 600, 0.12, 'sawtooth', 0.025, 200]],
+  bump: [[0, 0, 0.08, 'noise', 0.07], [0, 90, 0.12, 'sine', 0.05, 40]],
 });
 
 let ctx = null, master = null, noiseBuf = null;

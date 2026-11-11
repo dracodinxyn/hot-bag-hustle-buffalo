@@ -31,6 +31,9 @@ import { buildRoadDecor, drawRoads, drawShields, drawSpeedSigns } from './road-r
 import { drawMapColor } from './map-color.mjs';
 import { drawMedians } from './highway.mjs';
 import { loadingTip, loadInsideJokes, drawNeighborhoodLabels, roadstarLine } from './buffalo-flavor.mjs';
+import { canDrive, startDrive, stepDrive, applyDrivePose, seedPedestrians, manualPayout, driveIntroText, DRIVE_PAY_MUL } from './drive-mode.mjs';
+import { rollInterview, applyInterview, ensureDriverSkills, skillMods, interviewTitle } from './interview.mjs';
+import { createPeds, stepPeds, drawPeds, pedestriansOverlapCars } from './pedestrians.mjs';
 import { placeFlipsCorner, drawFlipsCorner, stepFlipsCorner, flipBoostMul, FLIPS_TOAST } from './flips-corner.mjs';
 import { laneOffset, lanesFor, rightNormal, rank } from './roads.mjs';
 import { fleetCrashPlan, fleetCrashReport } from './collisions.mjs';
@@ -67,6 +70,11 @@ let cam = { x: 0, y: 0, z: 0.45 };
 let VW = 0, VH = 0, DPR = 1;
 let tab = 'fleet', running = false, last = 0, floats = [];
 let AMB = createAmbient(); // R7 viewport-scoped moving traffic cars
+let PEDS = createPeds();
+let DRIVE = null;
+let DRIVE_INPUT = { throttle: 0, brake: 0, steer: 0, honk: false, oneTap: true };
+let DRIVE_PEDS = [];
+let INTERVIEW = null;
 let SIGNALS = null, ROAD_DECOR = null;
 let gpsExpanded = false, followId = null;
 let pathCache = new Map(); // key -> path
@@ -348,6 +356,23 @@ function moveCar(c, dt, startAt=gameNow(), {offline=false}={}) {
     // R7: driving runs at speedScale sim-seconds per real second (2× base × highest turbo).
     // The runtime splits segments at turbo start/end, so the scale is constant here.
     const scale=speedScaleAt(S,startAt);
+    // Live drive-it-yourself: skip auto path-follow for the steered car (offline catch-up still auto-drives).
+    if(!offline&&DRIVE&&c.id===DRIVE.carId&&!DRIVE.finished){
+      let left=dt*scale;
+      if(c.st==='wait'||c.st==='dropWait'){
+        const consumed=Math.min(left,Math.max(0,c.wait||0));c.wait=Math.max(0,(c.wait||0)-consumed);
+        if(c.wait<=1e-9){
+          if(c.st==='wait'){c.st='toDrop';c.carry=true;c.trip.phase='toDrop';DRIVE.dest=c.dropNode??c.trip?.dropNode;DRIVE.arrived=false;DRIVE.startDist=null;}
+          else{if(!recordHandoff(c,worldAt,{workedUntilBoundary:consumed>0})){;} else if(deliver(c)){DRIVE.finished=true;DRIVE.arrived=true;plan(c);} }
+        }
+        return;
+      }
+      if(DRIVE.arrived||!c.wp?.length){
+        if(c.st==='toPick'){c.st='wait';c.trip.phase='pickup';c.wait=20*Math.pow(.88,S.up.load)*activeBoostWaitMul(S,worldAt);DRIVE.arrived=false;}
+        else if(c.st==='toDrop'){c.st='dropWait';c.trip.phase='dropoff';c.wait=10*activeBoostWaitMul(S,worldAt);DRIVE.arrived=false;}
+      }
+      return;
+    }
     let left=dt*scale,iterations=0;const maxIter=Math.ceil(2048*Math.max(1,scale/2));
     while(left>1e-9&&iterations++<maxIter&&isCarEarning(c)){
       if(c.st==='quest')break;
@@ -407,10 +432,12 @@ function recordHandoff(c,at,{workedUntilBoundary=false}={}) {
   const entertainmentTip=conversationTip(S,c,baseProfit,eligibleAt);
   // R7: boost + monthly random event pay multipliers apply at the actual handoff time only.
   const boostMul=activeBoostMul(S,at)*flipBoostMul(S,at),eventMul=eventPayMul(S,at);
-  const amount=baseProfit*multiplier*boostMul*eventMul+entertainmentTip;if(!Number.isFinite(amount)||amount<0)return false;
+  const sk=skillMods(d,{hour:new Date(at).getHours(),bills:billsActive(S.bills,at)});
+  const manual=t.manual?manualPayout(baseProfit*multiplier*boostMul*eventMul,DRIVE&&DRIVE.carId===c.id?DRIVE:{startAt:t.manualAt||t.startedAt,expectedAt:t.expectedAt,startDist:t.manualDist||400},at):{amount:baseProfit*multiplier*boostMul*eventMul,fast:false,tip:0};
+  const amount=(t.manual?manual.amount:baseProfit*multiplier*boostMul*eventMul)*(1+(sk.tipMul||0))+entertainmentTip;if(!Number.isFinite(amount)||amount<0)return false;
   const elapsed=Math.max(0,at-(d.life?.at??at));
   const atHandoff={...d,life:d.life?{...d.life,awakeMs:d.life.awakeMs+elapsed,fatigueMs:Math.min(96*HOUR,d.life.fatigueMs+elapsed)}:undefined};
-  t.fulfilledAt=at;t.handoff={tripId:t.id,driverId:d.id,carId:c.id,at,baseProfit,multiplier,boostMul,eventMul,amount,entertainmentTip,offline:worldOffline,incidentRisk:fatigueRisk(atHandoff,c)*incidentChanceFactor(S)};
+  t.fulfilledAt=at;t.handoff={tripId:t.id,driverId:d.id,carId:c.id,at,baseProfit,multiplier,boostMul,eventMul,amount,entertainmentTip,offline:worldOffline,incidentRisk:fatigueRisk(atHandoff,c)*incidentChanceFactor(S),manual:!!t.manual,manualFast:!!(t.manual&&manual.fast),skillTip:sk.tipMul||0};
   return true;
 }
 
@@ -427,6 +454,8 @@ function deliver(c) {
   S.st.meters=(S.st.meters||0)+meters;recordIncome(S,handoff.at,v);
   track('del',1);track('earn',v);track('miles',meters/1609.344);
   if(!worldAdvancingOffline())sfxThrottled('cash',1800);
+  if(handoff.manual&&!worldAdvancingOffline())toast(handoff.manualFast?`🕹️ Manual drop +50% and a fast tip. Deb is impressed.`:`🕹️ Manual drop +50%. Next time go a little faster for a tip.`);
+  if(handoff.skillTip&&!worldAdvancingOffline()&&d.skill)toast(`✨ ${d.name}: ${d.skill.name}`);
   if(c.trip.fulfilledAt>c.trip.expectedAt)addComplaint(S,c,c.trip.fulfilledAt,'late');
   else addCompliment(S,c,gameNow());
   const wear=applyTripWear(S,c);
@@ -900,6 +929,9 @@ function drvCard(d, mine) {
     <div class="muted">Fictional ID ${d.personId||'pending'} · ${driverStatus(d)}</div>
     ${isAiDriver(d.personId)?'<div class="muted">Selectable autonomous robot · trash-talks traffic · beep-boop enabled</div>':''}
     ${(()=>{const p=d.personId&&getCharacter(d.personId);return p?`<div class="muted">${escapeXml(p.personality.quirk)} ${escapeXml(p.personality.clue)}</div>`:''})()}
+    ${d.skill?`<div class="muted">✨ ${escapeXml(d.skill.name)} — ${escapeXml(d.skill.desc)}</div>`:''}
+    ${d.quirk?`<div class="muted">${escapeXml(d.quirk)}</div>`:''}
+    ${mine&&car&&canDrive(car)?`<button class="btn sm g" data-drive="${car.id}" type="button">Drive it yourself</button>`:''}
     <span class="trait">⚡ Ability ${d.spd.toFixed(2)}× (obeys road limits)</span>
     <span class="trait">⚠️ Risk ${Math.round(d.risk * 100)}%</span>
     <span class="trait">💵 Cut ${d.cut}%</span>
@@ -943,6 +975,7 @@ function draw() {
   }
   drawNeighborhoodLabels(c, MAP, view, cam.z);
   drawFlipsCorner(c, MAP, view, cam.z, gameNow());
+  drawPeds(c, PEDS, cam.z);
   c.lineCap = 'butt';
   // traffic signals (wall-clock cycle) — small icons
   if (SIGNALS && cam.z > 0.3) {
@@ -1151,8 +1184,14 @@ function stepTraffic(dt) {
   const ids = AMB_MAJOR ? edgeIds.filter((ei) => rank(MAP.edges[ei]) >= 5) : edgeIds;
   // Traffic runs on the same clock as the fleet (2× base, turbo included).
   stepAmbient(AMB, MAP, ADJ, dt, { box, view, edgeIds: ids, congestionAt: ambCongAt, signals: SIGNALS, now: gameNow(), clear: billsTrafficClear, timeScale: speedScaleAt(S, gameNow()), obstacles: fleetObstacles() });
+  const pedCars = [
+    ...AMB.cars.filter((a) => !a.out).map((a) => { const p = ambientPose(MAP, a); return { id: 'a' + a.id, x: p.x, y: p.y, ang: p.ang, len: a.len || 5, wid: a.wid || 2 }; }),
+    ...fleetObstacles().map((o, i) => ({ id: 'f' + i, x: o.x, y: o.y, ang: o.ang, len: o.len, wid: o.wid })),
+  ];
+  if (DRIVE) pedCars.push({ id: 'drive', x: DRIVE.x, y: DRIVE.y, ang: DRIVE.ang, len: 4.6, wid: 1.8 });
+  stepPeds(PEDS, MAP, dt, { box, edgeIds: ids.filter((ei) => { const e = MAP.edges[ei]; return e && rank(e) <= 4; }), now: gameNow(), obstacles: pedCars });
 }
-function rebuildAmbient() { AMB = createAmbient(); }
+function rebuildAmbient() { AMB = createAmbient(); PEDS = createPeds(); }
 
 let gpsAcc = 0, ambAcc = 0;
 const gpsLayers = new WeakMap();
@@ -1270,7 +1309,21 @@ function step(dt) {
   if (now >= nextBillsPollAt) void refreshBillsStatus();
   // Routes and payouts already advanced by the shared real-clock runtime above.
   // follow cam
-  if (followId) {
+  if (DRIVE && !DRIVE.finished) {
+    const car = S.cars.find((c) => c.id === DRIVE.carId);
+    if (car) {
+      const ev = stepPlayerDrive(car, dt);
+      cam.x += (DRIVE.x - cam.x) * Math.min(1, dt * 6);
+      cam.y += (DRIVE.y - cam.y) * Math.min(1, dt * 6);
+      for (const e of ev) {
+        if (e.kind === 'honk') sfx(S, 'horn');
+        else if (e.kind === 'squeak' || e.kind === 'skid') sfx(S, 'squeak');
+        else if (e.kind === 'bump') sfx(S, 'bump');
+        if (e.text) { toast(e.text); floats.push({ x: DRIVE.x, y: DRIVE.y - 8, txt: e.text, a: 0 }); }
+      }
+      updateDriveHud();
+    }
+  } else if (followId) {
     const car = S.cars.find((c) => c.drv === followId);
     if (car) { ensureCarPos(car); cam.x += (car.x - cam.x) * Math.min(1, dt * 4); cam.y += (car.y - cam.y) * Math.min(1, dt * 4); }
   }
@@ -1450,7 +1503,14 @@ function handleR7Click(D) {
 
 
 // ---------------------------------------------------------------- 0.8.0 one-tap actions
-function hireApp(a) {
+function hireApp(a, opts = {}) {
+  if (!a) return false;
+  const firstHire = (S.st.hires || 0) === 0 && (S.drivers || []).length === 0;
+  if (!opts.interviewed && !firstHire) { openInterview(a); return false; }
+  if (!a.skill) {
+    const used = (S.drivers || []).map((d) => d.skill?.id).filter(Boolean);
+    applyInterview(a, rollInterview(S.nid || 1, a.personId || a.id, used), opts.answers || []);
+  }
   const vouch = ensureTokens(S).hireVouchers > 0;
   if (!a || (!vouch && S.cash < a.fee)) { if (a) { sfx(S, 'error'); toast(`Need ${fmt(a.fee)} to hire ${a.name}.`); } return false; }
   if (activeCustomerIds(S).has(a.personId) || hiredPeople(S).has(a.personId)) { toast('Already hired or on an active delivery — try another applicant'); return false; }
@@ -1557,6 +1617,7 @@ function doAction(kind, arg) {
     case 'claim': claimQuest(arg); return true;
     case 'tab': openTab(arg); return true;
     case 'automerge': return autoMergePartsUi();
+    case 'drive': return beginDrive(S.cars.find((c) => c.id === +arg) || S.cars.find((c) => canDrive(c)));
     default: return true;
   }
 }
@@ -1756,10 +1817,18 @@ function wireUi() {
   if ($('phoneBtn')) $('phoneBtn').onclick = () => { if (phoneOpen) closePhone(); else openPhone({ view: phoneCurrent(S, gameNow()) ? 'msg' : 'inbox' }); };
   if ($('phone')) { $('phone').onclick = phoneClick; $('phone').addEventListener('pointerdown', () => { phoneAuto = false; clearTimeout(phoneHideT); }); }
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (phoneOpen) { closePhone(); $('phoneBtn')?.focus(); }
-    else if ($('sheet').classList.contains('open')) { selectedPart = null; yardSel = null; $('sheet').classList.remove('open'); }
+    if (e.key === 'Escape') {
+      if (INTERVIEW) { closeInterview(); return; }
+      if (DRIVE) { endDrive('handback'); return; }
+      if (phoneOpen) { closePhone(); $('phoneBtn')?.focus(); }
+      else if ($('sheet').classList.contains('open')) { selectedPart = null; yardSel = null; $('sheet').classList.remove('open'); }
+      return;
+    }
+    onDriveKey(e, true);
   });
+  document.addEventListener('keyup', (e) => onDriveKey(e, false));
+  wireDriveHud();
+  wireInterviewHud();
   $('play')?.addEventListener('click', () => setTimeout(() => { syncTutorial(S, gameNow()); renderPhone(); maybeAutoOpenPhone(); hud(); }, 350));
   // Merge yard drag: drop one car tile onto its twin.
   let yardDrag = null, yardSuppress = false;
@@ -1840,6 +1909,7 @@ function wireUi() {
     }
     if(D.moreapps){rollApps(true);save();renderSheet();return;}
     if(handleR7Click(D))return;
+    if (D.drive) { beginDrive(S.cars.find((c) => c.id === +D.drive)); return; }
     if (D.h) hireApp(S.apps.find((x) => x.id === +D.h));
     if (D.f && confirm('Fire this driver?')) {
       const d = drv(+D.f); if (!d) return;
@@ -1924,6 +1994,206 @@ function wireUi() {
   }, { passive: false });
 }
 
+// ---------------------------------------------------------------- Drive it yourself + interviews
+
+function maybeDriveIntro() {
+  if (!S || S.flow?.driveIntro) return;
+  S.flow = S.flow || {};
+  S.flow.driveIntro = true;
+  phoneMsg('drive-intro', 'deb', driveIntroText(), 2, { kind: 'drive', label: '🕹️ Drive it yourself' });
+  save();
+}
+
+function beginDrive(car) {
+  if (DRIVE) endDrive('handback');
+  if (!car || !canDrive(car)) { sfx(S, 'error'); toast('Nobody is mid-delivery to drive. Wait for a bag, then tap Drive.'); return false; }
+  applyRuntimeProgress(gameNow());
+  DRIVE = startDrive(car, gameNow(), MAP);
+  if (car.trip) { car.trip.manual = true; car.trip.manualAt = gameNow(); car.trip.manualDist = DRIVE.startDist; }
+  const view = worldView(), box = viewBox(view, 80);
+  const eids = edgesInAABB(EDGE_GRID, box.minX, box.minY, box.maxX, box.maxY);
+  DRIVE_PEDS = seedPedestrians(MAP, car.x, car.y, 8, eids);
+  followId = car.drv;
+  cam.x = car.x; cam.y = car.y; cam.z = Math.max(1.5, Math.min(2.5, cam.z < 1 ? 1.65 : cam.z));
+  DRIVE_INPUT = { throttle: 0, brake: 0, steer: 0, honk: false, oneTap: true };
+  if ($('drvTap')) $('drvTap').textContent = 'One-tap steer: ON';
+  if ($('driveHud')) $('driveHud').hidden = false;
+  sfx(S, 'horn');
+  toast('🕹️ You’re driving. GAS to go, arrows or WASD to nudge, HONK is the funny button. You cannot fail.');
+  updateDriveHud();
+  return true;
+}
+
+function endDrive(reason) {
+  if (!DRIVE) return;
+  const car = S.cars.find((c) => c.id === DRIVE.carId);
+  if (car) applyDrivePose(car, DRIVE);
+  const dest = car && (car.st === 'toPick' ? (car.pickNode ?? car.trip?.pickNode) : car.st === 'toDrop' ? (car.dropNode ?? car.trip?.dropNode) : null);
+  if (car && dest != null && (car.st === 'toPick' || car.st === 'toDrop') && reason !== 'arrive') {
+    routeTo(car, dest, { preferAlleys: (drv(car.drv)?.risk || 0) > .6 });
+  }
+  DRIVE = null;
+  DRIVE_PEDS = [];
+  DRIVE_INPUT = { throttle: 0, brake: 0, steer: 0, honk: false, oneTap: true };
+  if ($('driveHud')) $('driveHud').hidden = true;
+  if (reason === 'handback') toast('Deb took the wheel back. The regular driver will finish the bag.');
+}
+
+function stepPlayerDrive(car, dt) {
+  if (!DRIVE || !car) return [];
+  const view = worldView(), box = viewBox(view, 80);
+  const eids = edgesInAABB(EDGE_GRID, box.minX, box.minY, box.maxX, box.maxY);
+  const traffic = AMB.cars.filter((a) => !a.out).map((a) => {
+    const p = ambientPose(MAP, a); return { id: a.id, x: p.x, y: p.y, ang: p.ang, len: a.len || 5, wid: a.wid || 2 };
+  });
+  const ev = stepDrive(DRIVE, DRIVE_INPUT, dt, MAP, { edgeIds: eids, traffic, pedestrians: [...DRIVE_PEDS, ...PEDS.people] });
+  applyDrivePose(car, DRIVE);
+  DRIVE_INPUT.honk = false;
+  const dest = DRIVE.dest != null ? MAP.nodes[DRIVE.dest] : null;
+  if (dest && !DRIVE.arrived) {
+    const d = Math.hypot(DRIVE.x - dest.x, DRIVE.y - dest.y);
+    car.tripKm = (car.tripKm || 0) + (DRIVE.v * dt) / 1000;
+    if (car.trip) car.trip.distanceM = (car.trip.distanceM || 0) + DRIVE.v * dt;
+    if (d < 14) { DRIVE.arrived = true; car.wp = []; ev.push({ kind: 'arrive', text: car.st === 'toPick' ? 'Bag’s here. Hang tight.' : 'Drop-off. Nice driving.' }); }
+  }
+  if (DRIVE.finished) endDrive('arrive');
+  return ev;
+}
+
+function updateDriveHud() {
+  const el = $('driveHint'); if (!el || !DRIVE) return;
+  const car = S.cars.find((c) => c.id === DRIVE.carId);
+  const phase = car?.st === 'wait' ? 'Waiting on the bag…' : car?.st === 'dropWait' ? 'Handing it over…' : DRIVE.onRoad ? 'On the road. Easy does it.' : 'Off-road — the car will find its way back.';
+  el.textContent = `${phase}  ·  ${DRIVE.oneTap ? 'one-tap steer ON' : 'steer with arrows'}  ·  Esc hands it back`;
+  const pop = $('drivePop');
+  if (pop) {
+    const last = (DRIVE.pops || []).slice(-1)[0] || (DRIVE.shouts || []).slice(-1)[0];
+    pop.textContent = (last && (last.text || last.line) || '') || '';
+  }
+}
+
+function onDriveKey(e, down) {
+  if (!DRIVE || INTERVIEW) return;
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  const k = e.key;
+  const set = (field, val) => { if (down) DRIVE_INPUT[field] = val; else if (DRIVE_INPUT[field] === val || field === 'throttle' || field === 'brake' || field === 'steer') { /* release handled below */ } };
+  if (k === 'ArrowUp' || k === 'w' || k === 'W') { DRIVE_INPUT.throttle = down ? 1 : 0; e.preventDefault(); }
+  else if (k === 'ArrowDown' || k === 's' || k === 'S') { DRIVE_INPUT.brake = down ? 1 : 0; e.preventDefault(); }
+  else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { DRIVE_INPUT.steer = down ? -1 : (DRIVE_INPUT.steer < 0 ? 0 : DRIVE_INPUT.steer); e.preventDefault(); }
+  else if (k === 'ArrowRight' || k === 'd' || k === 'D') { DRIVE_INPUT.steer = down ? 1 : (DRIVE_INPUT.steer > 0 ? 0 : DRIVE_INPUT.steer); e.preventDefault(); }
+  else if (down && (k === ' ' || k === 'h' || k === 'H')) { DRIVE_INPUT.honk = true; e.preventDefault(); }
+}
+
+function wireDriveHud() {
+  const gas = $('drvGas'), br = $('drvBrake'), hk = $('drvHonk'), tap = $('drvTap'), ex = $('drvExit');
+  const hold = (el, field, val) => {
+    if (!el) return;
+    const go = (v) => (e) => { e.preventDefault(); DRIVE_INPUT[field] = v; };
+    el.addEventListener('pointerdown', go(val));
+    el.addEventListener('pointerup', go(field === 'steer' ? 0 : 0));
+    el.addEventListener('pointerleave', go(0));
+    el.addEventListener('pointercancel', go(0));
+  };
+  hold(gas, 'throttle', 1);
+  hold(br, 'brake', 1);
+  if (hk) hk.addEventListener('pointerdown', (e) => { e.preventDefault(); DRIVE_INPUT.honk = true; });
+  if (tap) tap.onclick = () => {
+    DRIVE_INPUT.oneTap = !DRIVE_INPUT.oneTap;
+    if (DRIVE) DRIVE.oneTap = DRIVE_INPUT.oneTap;
+    tap.textContent = DRIVE_INPUT.oneTap ? 'One-tap steer: ON' : 'One-tap steer: OFF';
+  };
+  if (ex) ex.onclick = () => endDrive('handback');
+}
+
+function openInterview(a) {
+  if (!a) return;
+  const used = (S.drivers || []).map((d) => d.skill?.id).filter(Boolean);
+  INTERVIEW = { app: a, data: rollInterview(S.nid || 1, a.personId || a.id, used), qi: 0 };
+  renderInterview();
+  const el = $('interview');
+  if (el) { el.hidden = false; el.setAttribute('aria-hidden', 'false'); }
+}
+
+function closeInterview() {
+  INTERVIEW = null;
+  const el = $('interview');
+  if (el) { el.hidden = true; el.setAttribute('aria-hidden', 'true'); }
+}
+
+function renderInterview() {
+  if (!INTERVIEW) return;
+  const { app, data, qi } = INTERVIEW;
+  const q = data.questions[qi];
+  const last = qi >= data.questions.length - 1;
+  if ($('ivTitle')) $('ivTitle').textContent = interviewTitle(app.name);
+  const body = $('ivBody');
+  if (body) {
+    const answers = (data.answers || []).map((t) => `<li>${escapeXml(t)}</li>`).join('');
+    const choices = (q?.answers || q?.choices || []).map((t, i) => `<button type="button" class="btn" data-ivans="${i}">${escapeXml(t)}</button>`).join('');
+    body.innerHTML = `
+      <div class="muted">${personFace(app)} ${escapeXml(app.name)} is waiting in the hallway, probably.</div>
+      <p><b>✨ ${escapeXml(data.skill.name)}</b> — ${escapeXml(data.skill.desc)}</p>
+      <p class="muted">${escapeXml(data.quirk)}</p>
+      <p>${escapeXml(data.bio)}</p>
+      ${answers ? `<ul class="ivsaid">${answers}</ul>` : ''}
+      ${q ? `<p><b>${escapeXml(q.prompt)}</b></p><div class="ivq">${choices}</div>` : ''}
+      ${last ? '<p class="muted">That’s the whole interview. Hire them, or hire them anyway. Same door.</p>' : ''}`;
+  }
+}
+
+function answerInterview(i) {
+  if (!INTERVIEW) return;
+  const q = INTERVIEW.data.questions[INTERVIEW.qi];
+  if (!q) return;
+  INTERVIEW.data.answers.push((q.answers || q.choices)[i] ?? (q.answers || q.choices)[0]);
+  if (INTERVIEW.qi + 1 >= INTERVIEW.data.questions.length) { commitInterviewHire(); return; }
+  INTERVIEW.qi++;
+  renderInterview();
+}
+
+function commitInterviewHire() {
+  if (!INTERVIEW) return;
+  const a = INTERVIEW.app;
+  applyInterview(a, INTERVIEW.data, INTERVIEW.data.answers);
+  const answers = INTERVIEW.data.answers.slice();
+  closeInterview();
+  hireApp(a, { interviewed: true, answers });
+}
+
+function wireInterviewHud() {
+  const root = $('interview');
+  if (!root) return;
+  root.addEventListener('click', (e) => {
+    const ans = e.target.closest('[data-ivans]');
+    if (ans) { sfx(S, 'tap'); answerInterview(+ans.dataset.ivans); return; }
+    if (e.target.closest('#ivAnyway') || e.target.closest('[data-ivanyway]')) { sfx(S, 'tap'); commitInterviewHire(); return; }
+    if (e.target.closest('[data-ivclose]')) { closeInterview(); }
+  });
+}
+
+function applyQaFlags(qs) {
+  if (qs.has('hq')) { const p = MAP.nodes[MAP.hq]; cam.x = p.x; cam.y = p.y; cam.z = Number(qs.get('hq')) || 0.9; }
+  if (qs.has('flip') && MAP.flips) { cam.x = MAP.flips.mx; cam.y = MAP.flips.my; cam.z = 2.45; }
+  if (qs.has('roadstar')) {
+    const p = MAP.nodes[MAP.hq];
+    let c = S.cars.find((x) => x.m === 8) || S.cars[0];
+    if (c) { c.m = 8; c.x = p.x + 12; c.y = p.y; c.ang = 0; c.status = 'ok'; cam.x = c.x; cam.y = c.y; cam.z = 2.35; }
+  }
+  if (qs.has('drive')) {
+    const car = S.cars.find((c) => canDrive(c)) || S.cars.find((c) => c.status === 'ok');
+    if (car) {
+      if (!canDrive(car)) { car.st = 'toDrop'; car.status = 'ok'; car.trip = car.trip || { id: 'qa', dropNode: car.dropNode || MAP.hq, expectedAt: gameNow() + 120000 }; car.dropNode = car.dropNode ?? MAP.hq; }
+      beginDrive(car);
+    }
+  }
+  if (qs.has('interview')) {
+    const a = (S.apps && S.apps[0]) || { id: 0, name: 'Casey from Kenmore', fee: 0, personId: 'qa-casey', spd: 1, risk: 0.2, cut: 30 };
+    openInterview(a);
+  }
+}
+
+
 async function boot() {
   $('loading').textContent = loadingTip();
   await loadInsideJokes();
@@ -1946,6 +2216,7 @@ async function boot() {
     starter.node = n; starter.x = MAP.nodes[n].x; starter.y = MAP.nodes[n].y;
   }
   ensurePhone(S, { fresh: brandNew && !!S.flow?.starter });
+  if (ensureDriverSkills(S)) { /* existing drivers get a unique skill without overwriting */ }
   if (!S.bills) S.bills = emptyBillsEvent();
   ensureShop(S);ensureReports(S,gameNow());ensureEcon(S);ensureEvents(S,gameNow());ensurePass(S,gameNow(),{onReset:(r)=>{for(const n of r.unclaimed)claimTier(S,n,gameNow(),{ratePerMin:0,grant:(rw)=>grantReward(S,rw)});}});ensureAudio(S);ensureTokens(S);ensureTurbo(S);
   lastReportSeen = S.reports?.items?.[0]?.id ?? '';
@@ -1968,7 +2239,8 @@ async function boot() {
   // Dev/QA: ?cam=x,y,z jumps the camera (e.g. to the 190/198 interchange); ?debug=1 exposes read-only state on localhost only (no-op in production).
   const qs = new URLSearchParams(location.search);
   if (qs.has('cam')) { const [x, y, z] = qs.get('cam').split(',').map(Number); if (Number.isFinite(x) && Number.isFinite(y)) { cam.x = x; cam.y = y; } if (Number.isFinite(z)) cam.z = Math.max(0.15, Math.min(2.5, z)); }
-  if (qs.has('debug') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) globalThis.__hbh = { get cam() { return cam; }, get amb() { return AMB; }, get S() { return S; }, decor: () => ROAD_DECOR && { signs: ROAD_DECOR.nSigns, shields: ROAD_DECOR.nShields } };
+  applyQaFlags(qs);
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) globalThis.__hbh = { get cam() { return cam; }, get amb() { return AMB; }, get S() { return S; }, get drive() { return DRIVE; }, get peds() { return PEDS; }, map: () => MAP, decor: () => ROAD_DECOR && { signs: ROAD_DECOR.nSigns, shields: ROAD_DECOR.nShields } };
   $('osmAttr').innerHTML = `<a href="${MAP.attribution.url}" target="_blank" rel="noopener">${MAP.attribution.text}</a>`;
   $('loading').hidden = true;
   // #app stays under #title until Play
@@ -1984,9 +2256,10 @@ async function boot() {
   last = performance.now();
   requestAnimationFrame(loop);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {applyRuntimeProgress(gameNow());save();}
+    if (document.hidden) { if (DRIVE) endDrive('hidden'); applyRuntimeProgress(gameNow());save();}
     else { last = performance.now(); applyOfflineOnBoot(); syncBillsTraffic(gameNow()); void refreshBillsStatus(); }
   });
+  maybeDriveIntro();
 }
 
 boot().catch((e) => {

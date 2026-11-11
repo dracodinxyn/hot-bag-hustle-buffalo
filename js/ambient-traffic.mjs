@@ -33,7 +33,7 @@ import { inFlipsQuietZone, edgeTouchesFlipsQuiet } from './flips-corner.mjs';
 
 export const AMB_MAX_SPEED = 32;                 // hard cap on per-frame motion (m/s before timeScale)
 export const AMB_V_CAP = 24;                     // longitudinal speed cap (≈54 mph)
-export const AMB_SPACING = Object.freeze([210, 95, 48]); // seed spacing per lane by congestion level (lighter)
+export const AMB_SPACING = Object.freeze([175, 80, 42]); // slightly denser ambient traffic; still no-overlap
 export const AMB_CONG_MUL = Object.freeze([1, 0.8, 0.55]);
 export const AMB_FADE_S = 1.0;                   // fade-in
 export const AMB_FADE_OUT_S = 1.2;               // fade-out on despawn
@@ -42,7 +42,7 @@ export const AMB_T = 1.2;                        // IDM time headway (s)
 export const AMB_A = 1.6, AMB_B = 2.6;           // IDM accel / comfortable decel
 export const AMB_GAP_M = AMB_S0;
 export const AMB_STOP_M = 6;                     // minimum stop-line setback from a junction centre
-export const AMB_CAP = 150;
+export const AMB_CAP = 200;
 export const AMB_STUCK_S = 20;                   // no progress while blocked by traffic → fade out
 export const AMB_QUEUE_STUCK_S = 90;             // no progress while legitimately queued (red light) → fade out
 export const VIEW_MARGIN_M = 120;

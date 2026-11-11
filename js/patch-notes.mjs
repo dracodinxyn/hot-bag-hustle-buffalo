@@ -6,6 +6,10 @@ export const PATCH_NOTES = Object.freeze({
     label: BUILD_LABEL,
     title: 'The “Mom Bought You A Car” Update',
     items: Object.freeze([
+      '🕹️ Drive it yourself: take the wheel of a delivery car. Arrows / WASD, or just hold GAS and we steer. Honk is the funny button. You cannot fail — off-road, the car finds the street like a guilty golden retriever. Manual drops pay +50% and a tip if you’re fast. Auto-drive stays the default.',
+      '🎤 Driver interviews: after the first one-tap hire, new applicants get 2–3 skippable questions, a unique skill and a quirk, and a running gag about dodging the drug test (cartoony stoner humor only). “Hire anyway” is always one tap.',
+      '🗣️ A hundred Buffalo inside jokes are in the game now: phone texts, pedestrian shouts, loading tips, neighborhood labels, Roadstar reactions, and interview quotes. Cheerios may stay. Table smashing is a joke — it is never a reward.',
+      '🚶 Pedestrians walk the sidewalks (and dive, comedically, if a car gets close). Ambient traffic is a little thicker, and cars still never overlap.',
       '🚀 Teslo Roadstar: the rare crate car is a low red electric roadster with rocket boosters and a parody name (no Tesla marks). It is crate-only — Sal will not sell you one, and you cannot merge into it. Deb: “was that a car or a rocket?? it went OVER the 33 bus.”',
       '🦬 Buffalo flavor pass: neighborhood names on the map, loading tips, phone texts, lake-effect “it’s not even that bad,” pop not soda, the 190 / the 33 / the Kensington, fish fry Fridays, and a little more 716 in the random events. If a bigger joke table shows up later, it drops right in.',
       '💛 Flip’s Corner: a little painted sign at Bailey and Broadway. When your car rolls past, a friendly honk, a wave, and +5% hustle for a minute. Flip says keep hustling.',
