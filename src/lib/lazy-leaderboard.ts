@@ -13,9 +13,12 @@
  * - Score submits never call into this module's refresh path.
  */
 import { DEFAULT_SORT, STAT_COLUMNS, type PlayerStats, type StatColumn, resolveLimit, resolveSortParam } from "./bounds.ts";
+import { CHEATED_EXCLUSION_NOTE } from "./cheated.ts";
 import type { RateLimiter } from "./rate-limit.ts";
 import type { Sql } from "./sql.ts";
 import { toIso } from "./store.ts";
+
+export { CHEATED_EXCLUSION_NOTE };
 
 export const SNAPSHOT_TTL_MS = 5 * 60_000;
 export const VIEWER_REFRESH_WINDOW_MS = 5 * 60_000;
@@ -40,6 +43,8 @@ export interface SnapshotBackend {
   releaseClaim(): Promise<void>;
   readPage(sort: StatColumn, limit: number): Promise<SnapshotEntry[]>;
   readEntry(userId: string, sort: StatColumn): Promise<SnapshotEntry | null>;
+  /** Live-row flag (not the snapshot). Cheated players are omitted from ranks. */
+  playerCheated(userId: string): Promise<boolean>;
 }
 
 export type RefreshOutcome = "fresh" | "refreshed" | "viewer_cooldown" | "in_progress" | "failed";
@@ -55,6 +60,8 @@ export type LeaderboardView = {
   total_players: number;
   entries: SnapshotEntry[];
   me: SnapshotEntry | null;
+  /** Comedy note for a cheated viewer; null for everyone else. */
+  me_note: string | null;
   columns: readonly StatColumn[];
 };
 
@@ -129,9 +136,10 @@ async function readView(
   ttl: number,
   refresh: RefreshOutcome,
 ): Promise<LeaderboardView> {
+  const cheated = userId ? await backend.playerCheated(userId) : false;
   const [entries, me] = await Promise.all([
     meta.computedAtMs == null ? Promise.resolve([]) : backend.readPage(sort, limit),
-    meta.computedAtMs == null || !userId ? Promise.resolve(null) : backend.readEntry(userId, sort),
+    cheated || meta.computedAtMs == null || !userId ? Promise.resolve(null) : backend.readEntry(userId, sort),
   ]);
   return {
     ok: true,
@@ -144,6 +152,7 @@ async function readView(
     total_players: meta.totalPlayers,
     entries,
     me,
+    me_note: cheated ? CHEATED_EXCLUSION_NOTE : null,
     columns: STAT_COLUMNS,
   };
 }
@@ -202,7 +211,8 @@ export function createSqlSnapshotBackend(sql: Sql): SnapshotBackend {
           `insert into leaderboard_snapshot (${PUBLIC_COLS}, ${STAT_COLUMNS.map(rankCol).join(", ")})
            select ${PUBLIC_COLS},
            ${ranks}
-           from leaderboard`,
+           from leaderboard
+           where not cheated`,
         );
         await tx.query(
           `update leaderboard_snapshot_meta
@@ -228,6 +238,10 @@ export function createSqlSnapshotBackend(sql: Sql): SnapshotBackend {
     async readEntry(userId, sort) {
       const rows = await sql.query(`select ${PUBLIC_COLS}, ${rankCol(sort)} from leaderboard_snapshot where user_id = $1`, [userId]);
       return rows[0] ? snapshotRow(rows[0], sort) : null;
+    },
+    async playerCheated(userId) {
+      const rows = await sql.query<{ cheated: boolean }>("select cheated from leaderboard where user_id = $1", [userId]);
+      return Boolean(rows[0]?.cheated);
     },
   };
 }

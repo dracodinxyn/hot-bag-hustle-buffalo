@@ -69,7 +69,7 @@ export function createMemoryGameDb(opts: { rebuildDelayMs?: number } = {}): Memo
     },
     async rebuild(nowMs) {
       counters.rebuilds += 1;
-      const rows = [...live.values()].map((r) => {
+      const rows = [...live.values()].filter((r) => !r.cheated).map((r) => {
         const e = { user_id: r.user_id, display_name: r.display_name, updated_at: new Date(r.updated_at_ms).toISOString(), rank: 0 } as SnapshotEntry;
         for (const c of STAT_COLUMNS) e[c] = r[c];
         return { ...e, ranks: {} as Record<StatColumn, number>, _t: r.updated_at_ms };
@@ -102,6 +102,9 @@ export function createMemoryGameDb(opts: { rebuildDelayMs?: number } = {}): Memo
       if (!row) return null;
       const { ranks, ...e } = row;
       return { ...e, rank: ranks[sort] };
+    },
+    async playerCheated(userId) {
+      return Boolean(live.get(userId)?.cheated);
     },
   };
 

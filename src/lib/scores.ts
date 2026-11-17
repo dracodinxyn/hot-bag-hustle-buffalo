@@ -14,6 +14,7 @@ import {
   sanitizeStats,
   validatePlayTime,
 } from "./bounds.ts";
+import { parseCheatedFlag, stickyCheated } from "./cheated.ts";
 import { type ApiError, apiError } from "./errors.ts";
 import type { Sql } from "./sql.ts";
 import { toIso } from "./store.ts";
@@ -29,6 +30,8 @@ export type StoredPlayer = PlayerStats & {
   /** Server time of the last accepted submit / reset (ms). */
   updated_at_ms: number;
   last_reset_at_ms: number | null;
+  /** Sticky: once true, stays true. The client cannot clear it. */
+  cheated: boolean;
 };
 
 export interface ScoreRepo {
@@ -41,12 +44,15 @@ export type SubmitBody = {
   play_time_seconds?: unknown;
   display_name?: unknown;
   reset?: unknown;
+  /** Optional top-level flag (not a stat). true sticks; false/omitted never clears. */
+  cheated?: unknown;
 };
 
 export type PublicScore = PlayerStats & {
   display_name: string;
   play_time_seconds: number;
   updated_at: string;
+  cheated: boolean;
 };
 
 export type SubmitOutcome =
@@ -54,7 +60,7 @@ export type SubmitOutcome =
   | { ok: false; status: number; body: ApiError };
 
 function toPublic(row: StoredPlayer): PublicScore {
-  const out = { display_name: row.display_name, play_time_seconds: row.play_time_seconds, updated_at: toIso(new Date(row.updated_at_ms)) } as PublicScore;
+  const out = { display_name: row.display_name, play_time_seconds: row.play_time_seconds, updated_at: toIso(new Date(row.updated_at_ms)), cheated: Boolean(row.cheated) } as PublicScore;
   for (const c of STAT_COLUMNS) out[c] = row[c];
   return out;
 }
@@ -81,6 +87,10 @@ export async function submitScore(opts: {
   if (opts.body == null || typeof opts.body !== "object" || Array.isArray(opts.body)) return err("BAD_JSON");
   const body = opts.body as SubmitBody;
 
+  const cheatedFlag = parseCheatedFlag(body.cheated);
+  if (!cheatedFlag.ok) return err("CHEATED_NOT_BOOLEAN", { field: "cheated", detail: "cheated must be a boolean" });
+  const requestedCheated = cheatedFlag.requested;
+
   // ---- explicit reset ("new game"): the ONLY way lifetime stats can go down.
   if (body.reset === true) {
     return repo.withPlayer(userId, async (prev, write) => {
@@ -95,6 +105,7 @@ export async function submitScore(opts: {
         submits_count: (prev?.submits_count ?? 0) + 1,
         updated_at_ms: nowMs,
         last_reset_at_ms: nowMs,
+        cheated: stickyCheated(prev?.cheated, requestedCheated),
       };
       await write(row);
       return { ok: true, status: 200, body: { ok: true, reset: true, entry: toPublic(row), credited_seconds: 0 } } as const;
@@ -138,6 +149,7 @@ export async function submitScore(opts: {
       submits_count: (prev?.submits_count ?? 0) + 1,
       updated_at_ms: nowMs,
       last_reset_at_ms: prev?.last_reset_at_ms ?? null,
+      cheated: stickyCheated(prev?.cheated, requestedCheated),
     };
     await write(row);
     return { ok: true, status: 200, body: { ok: true, reset: false, entry: toPublic(row), credited_seconds: verdict.creditedSeconds } } as const;
@@ -156,6 +168,7 @@ function rowToStored(row: Record<string, unknown>): StoredPlayer {
     submits_count: Number(row.submits_count ?? 0),
     updated_at_ms: new Date(row.updated_at as string | Date).getTime(),
     last_reset_at_ms: row.last_reset_at == null ? null : new Date(row.last_reset_at as string | Date).getTime(),
+    cheated: Boolean(row.cheated),
   } as StoredPlayer;
   for (const c of STAT_COLUMNS) out[c] = Number(row[c]);
   return out;
@@ -172,9 +185,10 @@ export function createSqlScoreRepo(sql: Sql): ScoreRepo {
             `insert into leaderboard (
                user_id, display_name, total_wealth, total_cash_earned, miles_driven, drivers_count,
                cars_count, current_rate, missions_completed, play_time_seconds, submits_count,
-               updated_at, last_reset_at
+               updated_at, last_reset_at, cheated
              ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, to_timestamp($12 / 1000.0),
-                       case when $13::double precision is null then null else to_timestamp($13::double precision / 1000.0) end)
+                       case when $13::double precision is null then null else to_timestamp($13::double precision / 1000.0) end,
+                       $14)
              on conflict (user_id) do update set
                display_name = excluded.display_name,
                total_wealth = excluded.total_wealth,
@@ -187,11 +201,12 @@ export function createSqlScoreRepo(sql: Sql): ScoreRepo {
                play_time_seconds = excluded.play_time_seconds,
                submits_count = excluded.submits_count,
                updated_at = excluded.updated_at,
-               last_reset_at = excluded.last_reset_at`,
+               last_reset_at = excluded.last_reset_at,
+               cheated = leaderboard.cheated or excluded.cheated`,
             [
               r.user_id, r.display_name, r.total_wealth, r.total_cash_earned, r.miles_driven, r.drivers_count,
               r.cars_count, r.current_rate, r.missions_completed, r.play_time_seconds, r.submits_count,
-              r.updated_at_ms, r.last_reset_at_ms,
+              r.updated_at_ms, r.last_reset_at_ms, r.cheated,
             ],
           );
         };

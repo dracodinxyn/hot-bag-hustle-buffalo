@@ -19,6 +19,10 @@ export type LeaderboardTable = {
   cars_count: number;
   current_rate: number;
   missions_completed: number;
+  play_time_seconds: number;
+  submits_count: number;
+  last_reset_at: Date | null;
+  cheated: Generated<boolean>;
   updated_at: Generated<Date>;
 };
 

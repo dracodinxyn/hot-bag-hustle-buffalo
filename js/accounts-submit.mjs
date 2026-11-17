@@ -5,6 +5,23 @@
 import { ACCOUNTS_CONFIG } from "./accounts-config.mjs";
 import { mapScoreError } from "./accounts-errors.mjs";
 
+export const CHEATED_EXCLUSION_NOTE =
+  "You used cheats, so Deb took you off the board. Honest money only, hun.";
+
+/**
+ * Whether this save should be reported as cheated on POST /api/scores.
+ * `js/dev-cheats.mjs` is not in this tree, so we read `save.cheated`.
+ * If the caller already computed `leaderboardEligible(save) === false`, pass that too.
+ *
+ * @param {object | null | undefined} save
+ * @param {{ cheated?: boolean, leaderboardEligible?: boolean }} [opts]
+ */
+export function saveReportsCheated(save, opts = {}) {
+  if (opts.leaderboardEligible === false) return true;
+  if (opts.cheated === true) return true;
+  return Boolean(save && save.cheated === true);
+}
+
 export const ZERO_STATS = Object.freeze({
   total_wealth: 0,
   total_cash_earned: 0,
@@ -34,7 +51,7 @@ export function normalizeStats(raw) {
 }
 
 function payloadKey(stats, extra) {
-  return JSON.stringify({ stats, play: extra?.play_time_seconds ?? 0, name: extra?.display_name ?? "" });
+  return JSON.stringify({ stats, play: extra?.play_time_seconds ?? 0, name: extra?.display_name ?? "", cheated: extra?.cheated === true });
 }
 
 /**
@@ -42,7 +59,7 @@ function payloadKey(stats, extra) {
  *
  * @param {object} opts
  * @param {() => boolean} opts.isSignedIn
- * @param {() => { stats: object, play_time_seconds: number, display_name?: string }} opts.getPayload
+ * @param {() => { stats: object, play_time_seconds: number, display_name?: string, cheated?: boolean, save?: object, leaderboardEligible?: boolean }} opts.getPayload
  * @param {(stats: object, extra: object) => Promise<{ok:boolean,status?:number,data?:any}>} opts.submitStats
  * @param {() => number} [opts.now]
  * @param {() => boolean} [opts.isVisible]
@@ -111,6 +128,9 @@ export function createScoreScheduler(opts) {
       play_time_seconds: Number.isFinite(payload.play_time_seconds) ? Math.max(0, payload.play_time_seconds) : 0,
       display_name: payload.display_name,
     };
+    if (saveReportsCheated(payload.save, { cheated: payload.cheated === true, leaderboardEligible: payload.leaderboardEligible })) {
+      extra.cheated = true;
+    }
     const key = payloadKey(stats, extra);
     if (!force && lastError?.skipRepeatIdentical && lastRejectedKey === key) {
       return { skipped: true, reason: "identical_rejected_payload" };

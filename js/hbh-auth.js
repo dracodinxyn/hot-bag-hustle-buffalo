@@ -28,6 +28,23 @@ const GUEST_KEY = "hbh.playAsGuest";
  * @property {number} [missions_completed]
  */
 
+
+/**
+ * Body for POST /api/scores. Only sends cheated: true (never false), so a
+ * honest client cannot accidentally try to clear the sticky server flag.
+ * @param {PlayerStats} stats
+ * @param {{ display_name?: string, play_time_seconds?: number, cheated?: boolean }} [extra]
+ */
+export function buildScoreBody(stats, extra = {}) {
+  const body = {
+    stats,
+    play_time_seconds: extra.play_time_seconds,
+    display_name: extra.display_name,
+  };
+  if (extra.cheated === true) body.cheated = true;
+  return body;
+}
+
 /**
  * @param {{ baseUrl?: string }} [opts]
  */
@@ -124,12 +141,12 @@ export function createHbhClient(opts = {}) {
      * POST /api/scores. play_time_seconds (total in-game seconds for this run) is
      * required by the server; errors come back as { ok:false, code, message }.
      * @param {PlayerStats} stats
-     * @param {{ display_name?: string, play_time_seconds?: number }} [extra]
+     * @param {{ display_name?: string, play_time_seconds?: number, cheated?: boolean }} [extra]
      */
     async submitStats(stats, extra = {}) {
       return request("/api/scores", {
         method: "POST",
-        body: JSON.stringify({ stats, play_time_seconds: extra.play_time_seconds, display_name: extra.display_name }),
+        body: JSON.stringify(buildScoreBody(stats, extra)),
       });
     },
 

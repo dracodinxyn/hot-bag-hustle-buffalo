@@ -2381,6 +2381,7 @@ async function boot() {
     getLeaderboardStats: () => getLeaderboardStats(),
     getPlayTimeSeconds: () => Math.max(0, S?.st?.play || 0),
     getDisplayName: () => accounts?.getState().user?.name,
+    getSave: () => S,
     tutorialFinished: () => Boolean(S?.phone?.tut?.finished),
     onOfferNudge: (msg) => {
       phoneEnqueue(S, msg, gameNow());

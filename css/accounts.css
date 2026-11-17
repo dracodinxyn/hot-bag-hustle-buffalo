@@ -98,6 +98,7 @@
 }
 .hbh-board-tabs [role="tab"][aria-selected="true"]{background:var(--haz);color:#111}
 .hbh-board-meta{font:12px var(--mono);color:var(--muted);margin:0 0 8px}
+.hbh-board-note{font:13px system-ui;color:var(--sauce);margin:0 0 10px;line-height:1.4}
 .hbh-board-list{display:flex;flex-direction:column;gap:4px}
 .hbh-board-row{
   display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center;

@@ -26,7 +26,7 @@ export type HbhClient = {
   signInEmail(input: { email: string; password: string }): Promise<ApiResult>;
   signInGoogle(opts?: { callbackURL?: string }): Promise<ApiResult>;
   signOut(): Promise<ApiResult>;
-  submitStats(stats: PlayerStats, extra?: { display_name?: string; play_time_seconds?: number }): Promise<ApiResult>;
+  submitStats(stats: PlayerStats, extra?: { display_name?: string; play_time_seconds?: number; cheated?: boolean }): Promise<ApiResult>;
   resetRun(): Promise<ApiResult>;
   getLeaderboard(query?: { sort?: string; limit?: number }): Promise<ApiResult>;
   requestPasswordReset(email: string): Promise<ApiResult>;
@@ -37,4 +37,5 @@ export type HbhClient = {
 };
 
 export function createHbhClient(opts?: { baseUrl?: string }): HbhClient;
+export function buildScoreBody(stats: PlayerStats, extra?: { display_name?: string; play_time_seconds?: number; cheated?: boolean }): { stats: PlayerStats; play_time_seconds?: number; display_name?: string; cheated?: true };
 export const STAT_COLUMNS: readonly string[];

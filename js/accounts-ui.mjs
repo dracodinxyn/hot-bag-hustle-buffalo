@@ -14,8 +14,8 @@ import { ACCOUNTS_CONFIG, shouldShowGoogleButton } from "./accounts-config.mjs";
 import { validateDisplayName } from "./display-name.mjs";
 import { FORGOT_PASSWORD_COPY, mapAuthError, formatAuthNetworkError } from "./accounts-errors.mjs";
 import { createAccountsStore, chipLabel, chipAriaLabel } from "./accounts-state.mjs";
-import { createScoreScheduler, normalizeStats } from "./accounts-submit.mjs";
-import { SORT_TABS, boardHeadline, formatStat, visibleRows, boardSubline } from "./accounts-board.mjs";
+import { createScoreScheduler, normalizeStats, saveReportsCheated, CHEATED_EXCLUSION_NOTE } from "./accounts-submit.mjs";
+import { SORT_TABS, boardHeadline, formatStat, visibleRows, boardSubline, boardMeNote } from "./accounts-board.mjs";
 import { withPreservedLocalSave, preserveLocalSave } from "./save-safety.mjs";
 import { SIGNIN_NUDGE, shouldNudgeGuest } from "./phone-nudge.mjs";
 import { ACCOUNTS_CSS } from "./accounts-css.mjs";
@@ -81,6 +81,9 @@ function escapeAttr(s) {
  * @param {() => object} [opts.getLeaderboardStats]
  * @param {() => number} [opts.getPlayTimeSeconds]
  * @param {() => string} [opts.getDisplayName]
+ * @param {() => object | null | undefined} [opts.getSave]  — used to read S.cheated
+ * @param {() => boolean} [opts.isCheated]
+ * @param {() => boolean} [opts.leaderboardEligible]
  * @param {HTMLElement} [opts.chipHost]  — usually the header `.hr` (chip is inserted before #phoneBtn)
  * @param {HTMLElement} [opts.mount]     — container for the modal; defaults to document.body
  * @param {object} [opts.config]
@@ -118,10 +121,17 @@ export function mountAccounts(opts = {}) {
   const getPayload = () => {
     const statsRaw = opts.getLeaderboardStats?.() || {};
     const user = store.get().user;
+    const save = opts.getSave?.();
+    const cheated = saveReportsCheated(save, {
+      cheated: opts.isCheated?.() === true,
+      leaderboardEligible: opts.leaderboardEligible?.(),
+    });
     return {
       stats: normalizeStats(statsRaw),
       play_time_seconds: Number(opts.getPlayTimeSeconds?.() ?? 0) || 0,
       display_name: opts.getDisplayName?.() || user?.name || undefined,
+      save,
+      ...(cheated ? { cheated: true } : {}),
     };
   };
 
@@ -629,6 +639,8 @@ function paintBoard(body, s) {
   }
   body.appendChild(tabs);
   body.appendChild(el("p", { class: "hbh-board-meta", text: boardSubline(board) }));
+  const note = boardMeNote(board);
+  if (note) body.appendChild(el("p", { class: "hbh-board-note", role: "status", text: note }));
 
   if (board.loading) {
     body.appendChild(el("p", { class: "hbh-board-empty", text: "Deb is shuffling the clipboard…" }));
@@ -673,4 +685,4 @@ function paintBoard(body, s) {
   }
 }
 
-export { SIGNIN_NUDGE, shouldNudgeGuest, FORGOT_PASSWORD_COPY, shouldShowGoogleButton };
+export { SIGNIN_NUDGE, shouldNudgeGuest, FORGOT_PASSWORD_COPY, shouldShowGoogleButton, CHEATED_EXCLUSION_NOTE };

@@ -16,6 +16,7 @@ export const ERRORS = {
   GROWTH_TOO_FAST: { status: 422, message: "Nobody gets that rich that fast, not even selling Sabres tickets." },
   IMPOSSIBLE_STATS: { status: 422, message: "That math is shakier than a Skyway in a lake-effect gust." },
   RESET_TOO_SOON: { status: 429, message: "You just traded in the whole fleet. Give it an hour." },
+  CHEATED_NOT_BOOLEAN: { status: 400, message: "Deb only ticks yes or no, hun. That's not a cheat flag." },
   NOT_SIGNED_IN: { status: 401, message: "No badge, no bags. Sign in to post scores." },
   RATE_LIMITED: { status: 429, message: "Whoa, slow down. Even Anchor Bar has a line." },
   AUTH_RATE_LIMITED: { status: 429, message: "Too many tries at the door. Grab a loganberry and come back." },

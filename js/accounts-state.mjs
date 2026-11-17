@@ -19,6 +19,7 @@ export function defaultBoardState(config = ACCOUNTS_CONFIG) {
     totalPlayers: 0,
     entries: [],
     me: null,
+    meNote: null,
     stale: false,
     refresh: null,
     columns: [
@@ -199,6 +200,7 @@ export function reduceAccounts(state, action) {
           totalPlayers: d.total_players ?? d.totalPlayers ?? 0,
           entries: Array.isArray(d.entries) ? d.entries : [],
           me: d.me ?? null,
+          meNote: d.me_note ?? d.meNote ?? null,
           stale: Boolean(d.stale),
           refresh: d.refresh ?? null,
           columns: d.columns || state.board.columns,

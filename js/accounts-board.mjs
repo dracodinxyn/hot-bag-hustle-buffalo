@@ -84,6 +84,16 @@ export function visibleRows(board) {
   }));
 }
 
+/**
+ * Comedy note shown instead of a rank when the signed-in viewer is excluded
+ * for cheating. Prefers the server's `me_note`.
+ * @param {{ meNote?: string | null, me_note?: string | null }} [board]
+ */
+export function boardMeNote(board) {
+  const note = board?.meNote || board?.me_note || "";
+  return typeof note === "string" && note.trim() ? note : "";
+}
+
 export function boardSubline(board, now = Date.now()) {
   const ago = formatUpdatedAgo(board?.computedAt || board?.computed_at, now);
   const n = board?.totalPlayers ?? board?.total_players ?? 0;
